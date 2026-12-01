@@ -502,7 +502,7 @@ export default function Announcement() {
       try {
         const result = await Taro.showModal({
           title: '标记已完成',
-          content: '确认将该通告标记为已完成？',
+          content: '确认将该通告下你报名的所有账号标记为已完成？',
           confirmText: '确认完成',
           cancelText: '取消',
           confirmColor: '#1e7f4f'
