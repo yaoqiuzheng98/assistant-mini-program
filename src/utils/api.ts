@@ -124,8 +124,12 @@ export interface Announcement {
   summary?: string
   tags?: string[]
   link?: string
-  source: 'text' | 'link'
+  source: 'text' | 'link' | 'crab'
+  visibility: 'public' | 'private'
   status: AnnouncementStatus
+  registration_count: number
+  registered_count: number
+  completed_count: number
   extraction_status: 'ok' | 'failed' | 'skipped'
   extracted_at?: string
   created_at: string
@@ -141,6 +145,7 @@ export interface AnnouncementInput {
 
 export interface MatchAccount extends Account {
   registered: boolean
+  registration_status?: 'registered' | 'completed'
   scheduled_at?: string
   address?: string
 }
@@ -435,9 +440,12 @@ export const Api = {
     }),
 
   completeAnnouncement: (id: string) =>
-    request<{ id: string; status: string }>(`/announcements/${id}/complete`, {
-      method: 'POST'
-    }),
+    request<{ id: string; status: string; completed: number }>(
+      `/announcements/${id}/complete`,
+      {
+        method: 'POST'
+      }
+    ),
 
   registerAnnouncementAccount: (
     id: string,

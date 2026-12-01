@@ -154,7 +154,13 @@ export default function AnnouncementMatches() {
       setItems((prev) =>
         prev.map((item) =>
           item.id === target.id
-            ? { ...item, registered: true, scheduled_at: scheduledAt, address }
+            ? {
+                ...item,
+                registered: true,
+                registration_status: 'registered',
+                scheduled_at: scheduledAt,
+                address
+              }
             : item
         )
       )
@@ -389,7 +395,9 @@ export default function AnnouncementMatches() {
 
                   <View className='match-account__action'>
                     {account.registered ? (
-                      <Text className='match-account__registered'>已报名</Text>
+                      <Text className='match-account__registered'>
+                        {account.registration_status === 'completed' ? '已完成' : '已报名'}
+                      </Text>
                     ) : (
                       <View
                         className='match-account__register'

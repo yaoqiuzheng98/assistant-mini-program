@@ -191,6 +191,11 @@
     font-weight: 600;
   }
 
+  &__count {
+    color: #6b7a8f;
+    font-size: 20rpx;
+  }
+
   &__complete {
     display: flex;
     align-items: center;

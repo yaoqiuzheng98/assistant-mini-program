@@ -76,7 +76,7 @@ export default function AnnouncementDetail() {
     try {
       const result = await Taro.showModal({
         title: '移除通告',
-        content: '移除后可在「已移除」中查看，确认移除该通告？',
+        content: '只可以移除自己导入的私有通告，移除后可在「已移除」中查看，确认移除？',
         confirmText: '移除',
         cancelText: '取消',
         confirmColor: '#c0392b'
@@ -148,7 +148,7 @@ export default function AnnouncementDetail() {
                 {extractionLabel(item.extraction_status)}
               </Text>
               <Text className='announcement-detail__badge announcement-detail__badge--muted'>
-                {item.source === 'link' ? '链接' : '文本'}
+                {item.source === 'crab' ? '共享' : item.source === 'link' ? '链接' : '文本'}
               </Text>
             </View>
 
@@ -213,7 +213,7 @@ export default function AnnouncementDetail() {
             </View>
           ) : null}
 
-          {status === 'unregistered' ? (
+          {status === 'unregistered' && item.visibility === 'private' ? (
             <View
               className={`announcement-detail__remove${
                 removing ? ' announcement-detail__remove--disabled' : ''

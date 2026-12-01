@@ -204,7 +204,7 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
 
                   <View className='announcement-card__footer'>
                     <View className='announcement-card__actions'>
-                      {itemStatus === 'unregistered' ? (
+                      {itemStatus !== 'removed' ? (
                         <View
                           className='announcement-card__match'
                           onClick={(e) => {
@@ -212,7 +212,7 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
                             onMatches(item.id)
                           }}
                         >
-                          匹配账号
+                          {itemStatus === 'unregistered' ? '匹配账号' : '继续报名'}
                         </View>
                       ) : null}
                       {itemStatus === 'registered' ? (
@@ -225,6 +225,15 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
                         >
                           点击完成
                         </View>
+                      ) : null}
+                      {itemStatus === 'registered' ? (
+                        <Text className='announcement-card__count'>
+                          待完成 {item.registered_count} · 已完成 {item.completed_count}
+                        </Text>
+                      ) : itemStatus === 'completed' ? (
+                        <Text className='announcement-card__count'>
+                          已完成 {item.completed_count} 个账号
+                        </Text>
                       ) : null}
                     </View>
                     <Text className='announcement-card__more'>查看详情 ›</Text>
