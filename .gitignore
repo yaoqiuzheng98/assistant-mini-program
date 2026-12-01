@@ -1,0 +1,12 @@
+dist/
+dist-h5/
+deploy_versions/
+.temp/
+.rn_temp/
+node_modules/
+.DS_Store
+.swc
+project.private.config.json
+*.local
+.env.local
+.env.*.local

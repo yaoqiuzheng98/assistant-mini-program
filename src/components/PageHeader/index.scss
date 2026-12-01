@@ -1,0 +1,87 @@
+.page-header {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 100;
+  width: 100%;
+  background: #f4f7fb;
+
+  &__bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    padding: 0 32rpx;
+  }
+
+  &__bar--weapp {
+    // 避让右上角胶囊
+    padding-right: 200rpx;
+  }
+
+  &__back {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx;
+    height: 64rpx;
+    margin-left: -12rpx;
+  }
+
+  &__chevron {
+    width: 20rpx;
+    height: 20rpx;
+    border-left: 4rpx solid #172033;
+    border-bottom: 4rpx solid #172033;
+    transform: rotate(45deg);
+  }
+
+  &__titles {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  &__title {
+    color: #172033;
+    font-size: 44rpx;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  &__subtitle {
+    margin-top: 6rpx;
+    color: #8a94a6;
+    font-size: 24rpx;
+  }
+
+  &__center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    max-width: 46%;
+    overflow: hidden;
+    color: #8a94a6;
+    font-size: 22rpx;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+
+  &__center--clickable {
+    pointer-events: auto;
+  }
+
+  &__action {
+    flex-shrink: 0;
+  }
+}
+
+.page-header__placeholder {
+  width: 100%;
+  pointer-events: none;
+}
