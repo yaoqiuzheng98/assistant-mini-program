@@ -151,6 +151,15 @@ export default function Announcement() {
     [setHasMoreValue]
   )
 
+  const reloadForFilters = useCallback(() => {
+    // 换筛选条件时清空旧列表，避免新条件下短暂显示上一组数据。
+    setItems([])
+    setTotal(0)
+    pageRef.current = 0
+    setHasMoreValue(false)
+    void loadFirst()
+  }, [loadFirst, setHasMoreValue])
+
   const loadMore = useCallback(async () => {
     if (loadingRef.current || loadingMoreRef.current || !hasMoreRef.current) return
     const seq = requestSeq.current
@@ -263,9 +272,9 @@ export default function Announcement() {
       if (value === statusRef.current) return
       statusRef.current = value
       setStatusFilter(value)
-      void loadFirst(value, sourceRef.current, sortRef.current)
+      reloadForFilters()
     },
-    [loadFirst]
+    [reloadForFilters]
   )
 
   const chooseSource = useCallback(
@@ -274,9 +283,9 @@ export default function Announcement() {
       if (value === sourceRef.current) return
       sourceRef.current = value
       setSourceFilter(value)
-      void loadFirst(statusRef.current, value, sortRef.current)
+      reloadForFilters()
     },
-    [loadFirst]
+    [reloadForFilters]
   )
 
   const applyMoreFilters = useCallback(
@@ -295,9 +304,9 @@ export default function Announcement() {
       setSortFilter(value.sort)
       setMatchable(value.matchable)
       setFilterOpen(false)
-      if (changed) void loadFirst()
+      if (changed) reloadForFilters()
     },
-    [loadFirst]
+    [reloadForFilters]
   )
 
   const goDetail = useCallback((id: string) => {
@@ -351,8 +360,8 @@ export default function Announcement() {
     setStatusFilter('unregistered')
     sourceRef.current = 'private'
     setSourceFilter('private')
-    void loadFirst('unregistered', 'private', sortRef.current, matchableRef.current)
-  }, [loadFirst])
+    reloadForFilters()
+  }, [reloadForFilters])
 
   const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
   const sourceLabel = SOURCE_FILTERS.find((item) => item.value === sourceFilter)?.label || ''
@@ -483,7 +492,9 @@ export default function Announcement() {
         onScrollToLower={loadMore}
       >
         <View className='announcement__scroll-inner'>
-          {loading ? <View className='announcement__state'>正在加载通告…</View> : null}
+          {loading && items.length === 0 ? (
+            <View className='announcement__state'>正在加载通告…</View>
+          ) : null}
 
           {!loading && error ? (
             <View className='announcement__state announcement__state--error'>
