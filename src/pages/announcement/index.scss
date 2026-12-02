@@ -9,6 +9,7 @@
     position: relative;
     z-index: 100;
     display: flex;
+    flex-wrap: wrap;
     flex-shrink: 0;
     gap: 12rpx;
     padding: 4rpx 32rpx 16rpx;
@@ -17,7 +18,7 @@
 
   &__filter-item {
     position: relative;
-    flex: 1;
+    flex: 0 0 calc(50% - 6rpx);
     min-width: 0;
   }
 

@@ -65,9 +65,12 @@ export default function Announcement() {
   const sourceRef = useRef<SourceFilter>('public')
   const [sortFilter, setSortFilter] = useState<SortFilter>('budget_desc')
   const sortRef = useRef<SortFilter>('budget_desc')
+  const [contentFormats, setContentFormats] = useState<string[]>([])
+  const [formatFilter, setFormatFilter] = useState('')
+  const formatRef = useRef('')
   const [matchable, setMatchable] = useState(true)
   const matchableRef = useRef(true)
-  const [openFilter, setOpenFilter] = useState<'status' | 'source' | 'sort' | null>(null)
+  const [openFilter, setOpenFilter] = useState<'status' | 'source' | 'format' | 'sort' | null>(null)
 
   const [items, setItems] = useState<Announcement[]>([])
   const [total, setTotal] = useState(0)
@@ -98,7 +101,8 @@ export default function Announcement() {
       status = statusRef.current,
       source = sourceRef.current,
       sort = sortRef.current,
-      onlyMatchable = matchableRef.current
+      onlyMatchable = matchableRef.current,
+      format = formatRef.current
     ) => {
       const seq = ++requestSeq.current
       loadingRef.current = true
@@ -111,6 +115,7 @@ export default function Announcement() {
         const data = await Api.listAnnouncements({
           status: status === 'all' ? undefined : status,
           visibility: source,
+          content_format: format || undefined,
           sort: sort === 'default' ? undefined : sort,
           matchable: onlyMatchable ? 1 : undefined,
           page: 1,
@@ -151,6 +156,7 @@ export default function Announcement() {
       const data = await Api.listAnnouncements({
         status: statusRef.current === 'all' ? undefined : statusRef.current,
         visibility: sourceRef.current,
+        content_format: formatRef.current || undefined,
         sort: sortRef.current === 'default' ? undefined : sortRef.current,
         matchable: matchableRef.current ? 1 : undefined,
         page: nextPage,
@@ -198,6 +204,19 @@ export default function Announcement() {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    Api.meta()
+      .then((meta) => {
+        if (!active) return
+        setContentFormats((meta.content_formats || []).filter((name) => name !== '全部'))
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
   useDidShow(() => {
     syncTabBar(2)
     void loadFirst()
@@ -214,7 +233,7 @@ export default function Announcement() {
     Taro.stopPullDownRefresh()
   })
 
-  const toggleFilter = useCallback((name: 'status' | 'source' | 'sort') => {
+  const toggleFilter = useCallback((name: 'status' | 'source' | 'format' | 'sort') => {
     setOpenFilter((current) => (current === name ? null : name))
   }, [])
 
@@ -236,6 +255,17 @@ export default function Announcement() {
       sourceRef.current = value
       setSourceFilter(value)
       void loadFirst(statusRef.current, value, sortRef.current)
+    },
+    [loadFirst]
+  )
+
+  const chooseContentFormat = useCallback(
+    (value: string) => {
+      setOpenFilter(null)
+      if (value === formatRef.current) return
+      formatRef.current = value
+      setFormatFilter(value)
+      void loadFirst()
     },
     [loadFirst]
   )
@@ -318,17 +348,23 @@ export default function Announcement() {
   const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
   const sourceLabel = SOURCE_FILTERS.find((item) => item.value === sourceFilter)?.label || ''
   const sortLabel = SORT_FILTERS.find((item) => item.value === sortFilter)?.label || ''
+  const formatOptions = [
+    { value: '', label: '全部' },
+    ...contentFormats.map((name) => ({ value: name, label: name }))
+  ]
   const emptyTitle = matchable
     ? '当前筛选下没有可报名账号的通告'
-    : statusFilter === 'unregistered'
-      ? sourceFilter === 'public'
-        ? '还没有未报名的系统通告'
-        : '还没有未报名的个人通告'
-      : statusFilter === 'all'
+    : formatFilter
+      ? `没有内容形式为「${formatFilter}」的通告`
+      : statusFilter === 'unregistered'
         ? sourceFilter === 'public'
-          ? '还没有系统通告'
-          : '还没有个人导入的通告'
-        : `没有${statusLabel}的通告`
+          ? '还没有未报名的系统通告'
+          : '还没有未报名的个人通告'
+        : statusFilter === 'all'
+          ? sourceFilter === 'public'
+            ? '还没有系统通告'
+            : '还没有个人导入的通告'
+          : `没有${statusLabel}的通告`
 
   return (
     <View className='page announcement'>
@@ -407,6 +443,37 @@ export default function Announcement() {
 
         <View className='announcement__filter-item'>
           <View
+            className={`announcement__select${openFilter === 'format' ? ' announcement__select--open' : ''}`}
+            onClick={() => toggleFilter('format')}
+          >
+            <Text className='announcement__select-label'>形式</Text>
+            <Text className='announcement__select-value'>{formatFilter || '全部'}</Text>
+            <Text className='announcement__select-arrow'>
+              {openFilter === 'format' ? '▴' : '▾'}
+            </Text>
+          </View>
+          {openFilter === 'format' ? (
+            <View className='announcement__dropdown'>
+              {formatOptions.map((option) => (
+                <View
+                  className={`announcement__dropdown-item${
+                    option.value === formatFilter ? ' announcement__dropdown-item--active' : ''
+                  }`}
+                  key={option.value || 'all'}
+                  onClick={() => chooseContentFormat(option.value)}
+                >
+                  <Text>{option.label}</Text>
+                  {option.value === formatFilter ? (
+                    <Text className='announcement__dropdown-check'>✓</Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        <View className='announcement__filter-item'>
+          <View
             className={`announcement__select${openFilter === 'sort' ? ' announcement__select--open' : ''}`}
             onClick={() => toggleFilter('sort')}
           >
@@ -450,7 +517,7 @@ export default function Announcement() {
       </View>
 
       <ScrollView
-        key={`${statusFilter}-${sourceFilter}-${sortFilter}-${matchable ? 'matchable' : 'all'}`}
+        key={`${statusFilter}-${sourceFilter}-${formatFilter || 'all'}-${sortFilter}-${matchable ? 'matchable' : 'all'}`}
         scrollY
         className='announcement__scroll'
         refresherEnabled
