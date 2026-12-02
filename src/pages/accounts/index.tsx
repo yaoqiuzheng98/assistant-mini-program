@@ -41,6 +41,8 @@ export default function Accounts() {
   const [scrollTarget, setScrollTarget] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [deletingId, setDeletingId] = useState('')
+  const [deleteRevealId, setDeleteRevealId] = useState('')
+  const longPressAtRef = useRef(0)
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const finishedJob = useRef('')
   const pageVisible = useRef(true)
@@ -211,6 +213,7 @@ export default function Accounts() {
       await Api.deleteAccount(account.id)
       setAccounts((prev) => prev.filter((item) => item.id !== account.id))
       setTotal((prev) => Math.max(0, prev - 1))
+      setDeleteRevealId('')
       Taro.showToast({ title: '已删除', icon: 'success' }).catch(() => {})
       await loadAccounts()
     } catch (err) {
@@ -221,6 +224,7 @@ export default function Accounts() {
   }
 
   function goDetail(id: string) {
+    setDeleteRevealId('')
     Taro.navigateTo({ url: `/pages/account/detail/index?id=${encodeURIComponent(id)}` }).catch(() => {})
   }
 
@@ -291,7 +295,21 @@ export default function Accounts() {
             key={account.id}
             hoverClass='account-card--active'
             hoverStayTime={80}
-            onClick={() => goDetail(account.id)}
+            onLongPress={() => {
+              longPressAtRef.current = Date.now()
+              setDeleteRevealId(account.id)
+            }}
+            onClick={() => {
+              if (Date.now() - longPressAtRef.current < 500) {
+                longPressAtRef.current = 0
+                return
+              }
+              if (deleteRevealId === account.id) {
+                setDeleteRevealId('')
+                return
+              }
+              goDetail(account.id)
+            }}
           >
             <Avatar
               className='account-card__avatar'
@@ -318,21 +336,23 @@ export default function Accounts() {
                   上次同步：{formatShanghaiDateTime(account.last_synced_at) || '未同步'}
                 </Text>
                 <View className='account-card__actions'>
-                  <View
-                    className={`account-card__delete${
-                      job?.status === 'running' || deletingId !== ''
-                        ? ' account-card__delete--disabled'
-                        : ''
-                    }`}
-                    hoverClass='account-card__delete--pressed'
-                    hoverStayTime={60}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (job?.status !== 'running' && !deletingId) void deleteAccount(account)
-                    }}
-                  >
-                    {deletingId === account.id ? '删除中…' : '删除'}
-                  </View>
+                  {deleteRevealId === account.id ? (
+                    <View
+                      className={`account-card__delete${
+                        job?.status === 'running' || deletingId !== ''
+                          ? ' account-card__delete--disabled'
+                          : ''
+                      }`}
+                      hoverClass='account-card__delete--pressed'
+                      hoverStayTime={60}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (job?.status !== 'running' && !deletingId) void deleteAccount(account)
+                      }}
+                    >
+                      {deletingId === account.id ? '删除中…' : '删除'}
+                    </View>
+                  ) : null}
                   <View
                     className={`account-card__sync${
                       job?.status === 'running' ? ' account-card__sync--disabled' : ''
