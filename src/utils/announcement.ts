@@ -35,12 +35,19 @@ export function fansRange(min: number, max: number): string {
 }
 
 export function isUnlimited(value?: string): boolean {
-  return (
-    !value ||
-    value.includes('不限') ||
-    value.includes('泛人群') ||
-    value.includes('大众') ||
-    value.includes('全人群')
+  if (!value) return true
+  const parts = value
+    .split(/[\/、,，|；;+＆&]/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (parts.length === 0) return true
+  return parts.every(
+    (part) =>
+      part.includes('不限') ||
+      part.includes('泛人群') ||
+      part.includes('大众') ||
+      part.includes('全人群') ||
+      part.includes('全年龄')
   )
 }
 
