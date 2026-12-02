@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ScrollView, Text, View } from '@tarojs/components'
+import { ScrollView, Switch, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, usePullDownRefresh } from '@tarojs/taro'
 
 import H5TabBar from '../../components/H5TabBar'
@@ -65,6 +65,8 @@ export default function Announcement() {
   const sourceRef = useRef<SourceFilter>('public')
   const [sortFilter, setSortFilter] = useState<SortFilter>('default')
   const sortRef = useRef<SortFilter>('default')
+  const [matchable, setMatchable] = useState(true)
+  const matchableRef = useRef(true)
   const [openFilter, setOpenFilter] = useState<'status' | 'source' | 'sort' | null>(null)
 
   const [items, setItems] = useState<Announcement[]>([])
@@ -92,7 +94,12 @@ export default function Announcement() {
   }, [])
 
   const loadFirst = useCallback(
-    async (status = statusRef.current, source = sourceRef.current, sort = sortRef.current) => {
+    async (
+      status = statusRef.current,
+      source = sourceRef.current,
+      sort = sortRef.current,
+      onlyMatchable = matchableRef.current
+    ) => {
       const seq = ++requestSeq.current
       loadingRef.current = true
       setLoading(true)
@@ -105,6 +112,7 @@ export default function Announcement() {
           status: status === 'all' ? undefined : status,
           visibility: source,
           sort: sort === 'default' ? undefined : sort,
+          matchable: onlyMatchable ? 1 : undefined,
           page: 1,
           page_size: PAGE_SIZE
         })
@@ -144,6 +152,7 @@ export default function Announcement() {
         status: statusRef.current === 'all' ? undefined : statusRef.current,
         visibility: sourceRef.current,
         sort: sortRef.current === 'default' ? undefined : sortRef.current,
+        matchable: matchableRef.current ? 1 : undefined,
         page: nextPage,
         page_size: PAGE_SIZE
       })
@@ -242,6 +251,16 @@ export default function Announcement() {
     [loadFirst]
   )
 
+  const toggleMatchable = useCallback(
+    (value: boolean) => {
+      matchableRef.current = value
+      setMatchable(value)
+      setOpenFilter(null)
+      void loadFirst(statusRef.current, sourceRef.current, sortRef.current, value)
+    },
+    [loadFirst]
+  )
+
   const goDetail = useCallback((id: string) => {
     Taro.navigateTo({ url: `/pages/announcement/detail/index?id=${encodeURIComponent(id)}` }).catch(
       () => {}
@@ -293,14 +312,15 @@ export default function Announcement() {
     setStatusFilter('unregistered')
     sourceRef.current = 'private'
     setSourceFilter('private')
-    void loadFirst('unregistered', 'private', sortRef.current)
+    void loadFirst('unregistered', 'private', sortRef.current, matchableRef.current)
   }, [loadFirst])
 
   const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
   const sourceLabel = SOURCE_FILTERS.find((item) => item.value === sourceFilter)?.label || ''
   const sortLabel = SORT_FILTERS.find((item) => item.value === sortFilter)?.label || ''
-  const emptyTitle =
-    statusFilter === 'unregistered'
+  const emptyTitle = matchable
+    ? '当前筛选下没有可报名账号的通告'
+    : statusFilter === 'unregistered'
       ? sourceFilter === 'public'
         ? '还没有未报名的系统通告'
         : '还没有未报名的个人通告'
@@ -417,8 +437,20 @@ export default function Announcement() {
         </View>
       </View>
 
+      <View className='announcement__matchable'>
+        <View className='announcement__matchable-text'>
+          <Text className='announcement__matchable-title'>只看有匹配账号</Text>
+          <Text className='announcement__matchable-desc'>按粉丝、受众、城市等级匹配</Text>
+        </View>
+        <Switch
+          checked={matchable}
+          color='#0b4f9e'
+          onChange={(event) => toggleMatchable(event.detail.value)}
+        />
+      </View>
+
       <ScrollView
-        key={`${statusFilter}-${sourceFilter}-${sortFilter}`}
+        key={`${statusFilter}-${sourceFilter}-${sortFilter}-${matchable ? 'matchable' : 'all'}`}
         scrollY
         className='announcement__scroll'
         refresherEnabled
@@ -443,9 +475,11 @@ export default function Announcement() {
             <View className='empty-card'>
               <Text className='empty-card__title'>{emptyTitle}</Text>
               <Text className='empty-card__desc'>
-                {sourceFilter === 'private'
-                  ? '可以导入一段品牌合作通告。'
-                  : '系统会定时采集公开通告，稍后再来看看。'}
+                {matchable
+                  ? '关闭开关可以查看全部通告，或先到账号池导入账号。'
+                  : sourceFilter === 'private'
+                    ? '可以导入一段品牌合作通告。'
+                    : '系统会定时采集公开通告，稍后再来看看。'}
               </Text>
               <View className='ghost-btn' onClick={openImport}>
                 导入个人通告
