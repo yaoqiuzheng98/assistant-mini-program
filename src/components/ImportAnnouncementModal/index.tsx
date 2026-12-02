@@ -64,7 +64,7 @@ export default function ImportAnnouncementModal({ open, onClose, onImported }: P
     setImporting(true)
     setFormError('')
     try {
-      await Api.importAnnouncement({ content: content.trim() })
+      await Api.importAnnouncement({ raw_content: content.trim() })
       Taro.showToast({ title: '导入成功', icon: 'success' }).catch(() => {})
       requestClose()
       await onImported?.()

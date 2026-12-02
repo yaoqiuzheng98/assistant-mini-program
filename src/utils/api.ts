@@ -111,7 +111,9 @@ export type AnnouncementStatus = 'unregistered' | 'registered' | 'completed' | '
 export interface Announcement {
   id: string
   title: string
-  content: string
+  content_preview?: string
+  raw_content?: string
+  content?: string // 兼容旧接口，详情页与 raw_content 同值
   brand?: string
   product?: string
   category?: string
@@ -141,7 +143,8 @@ export interface Announcement {
 
 export interface AnnouncementInput {
   title?: string
-  content?: string
+  raw_content?: string
+  content?: string // 兼容旧接口
   brand?: string
   link?: string
 }

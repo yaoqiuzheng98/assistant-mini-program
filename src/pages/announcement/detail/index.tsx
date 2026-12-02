@@ -114,6 +114,7 @@ export default function AnnouncementDetail() {
       ].filter((row) => row.value)
     : []
   const status = normalizeAnnouncementStatus(item?.status)
+  const rawContent = item?.raw_content || item?.content || ''
 
   return (
     <View className='page announcement-detail'>
@@ -197,11 +198,11 @@ export default function AnnouncementDetail() {
           <View className='announcement-detail__card'>
             <View className='announcement-detail__card-head'>
               <Text className='announcement-detail__card-title'>通告原文</Text>
-              <View className='announcement-detail__text-btn' onClick={() => copy(item.content)}>
+              <View className='announcement-detail__text-btn' onClick={() => copy(rawContent)}>
                 复制全文
               </View>
             </View>
-            <Text className='announcement-detail__content'>{item.content}</Text>
+            <Text className='announcement-detail__content'>{rawContent}</Text>
           </View>
 
           {item.link ? (
