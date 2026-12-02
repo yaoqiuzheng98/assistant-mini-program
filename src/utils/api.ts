@@ -363,6 +363,7 @@ export interface AnnouncementQuery {
   sort?: 'default' | 'budget_desc'
   content_format?: string
   region?: string
+  include_expired?: 1
   matchable?: 1
   page?: number
   page_size?: number

@@ -55,6 +55,13 @@ const SOURCE_FILTERS: Array<{ value: AnnouncementSourceFilter; label: string }> 
 
 const PAGE_SIZE = 50
 
+// 已报名/已完成/已移除保留历史，允许看已截止通告；未报名和全部默认过滤。
+function includeExpiredFor(status: AnnouncementStatusFilter): 1 | undefined {
+  return status === 'registered' || status === 'completed' || status === 'removed'
+    ? 1
+    : undefined
+}
+
 export default function Announcement() {
   usePageShare('小红书通告池')
 
@@ -122,6 +129,7 @@ export default function Announcement() {
           visibility: source,
           content_format: format || undefined,
           region: region || undefined,
+          include_expired: includeExpiredFor(status),
           sort: sort === 'default' ? undefined : sort,
           matchable: onlyMatchable ? 1 : undefined,
           page: 1,
@@ -173,6 +181,7 @@ export default function Announcement() {
         visibility: sourceRef.current,
         content_format: formatRef.current || undefined,
         region: regionRef.current || undefined,
+        include_expired: includeExpiredFor(statusRef.current),
         sort: sortRef.current === 'default' ? undefined : sortRef.current,
         matchable: matchableRef.current ? 1 : undefined,
         page: nextPage,
