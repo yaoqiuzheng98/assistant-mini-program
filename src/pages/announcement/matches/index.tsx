@@ -403,7 +403,7 @@ export default function AnnouncementMatches() {
                         className='match-account__register'
                         onClick={() => openRegisterForm(account)}
                       >
-                        点击报名
+                        标记报名
                       </View>
                     )}
                   </View>
@@ -488,7 +488,7 @@ export default function AnnouncementMatches() {
                     if (!submitting) void submitRegistration()
                   }}
                 >
-                  {submitting ? '提交中…' : '确认报名'}
+                  {submitting ? '提交中…' : '确认标记'}
                 </View>
               </View>
             </View>
