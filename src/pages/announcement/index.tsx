@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ScrollView, Switch, Text, View } from '@tarojs/components'
+import { ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, usePullDownRefresh } from '@tarojs/taro'
 
+import AnnouncementFilterModal, {
+  type AnnouncementFilterValue,
+  type AnnouncementSort
+} from '../../components/AnnouncementFilterModal'
 import H5TabBar from '../../components/H5TabBar'
 import ImportAccountModal from '../../components/ImportAccountModal'
 import ImportAnnouncementModal from '../../components/ImportAnnouncementModal'
@@ -34,7 +38,6 @@ function errorMessage(err: unknown): string {
 
 type StatusFilter = AnnouncementStatus | 'all'
 type SourceFilter = 'public' | 'private'
-type SortFilter = 'default' | 'budget_desc'
 
 const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'unregistered', label: ANNOUNCEMENT_STATUS_LABELS.unregistered },
@@ -49,11 +52,6 @@ const SOURCE_FILTERS: Array<{ value: SourceFilter; label: string }> = [
   { value: 'private', label: '个人导入' }
 ]
 
-const SORT_FILTERS: Array<{ value: SortFilter; label: string }> = [
-  { value: 'default', label: '创建时间' },
-  { value: 'budget_desc', label: '预算降序' }
-]
-
 const PAGE_SIZE = 50
 
 export default function Announcement() {
@@ -63,14 +61,15 @@ export default function Announcement() {
   const statusRef = useRef<StatusFilter>('unregistered')
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('public')
   const sourceRef = useRef<SourceFilter>('public')
-  const [sortFilter, setSortFilter] = useState<SortFilter>('budget_desc')
-  const sortRef = useRef<SortFilter>('budget_desc')
+  const [sortFilter, setSortFilter] = useState<AnnouncementSort>('budget_desc')
+  const sortRef = useRef<AnnouncementSort>('budget_desc')
   const [contentFormats, setContentFormats] = useState<string[]>([])
   const [formatFilter, setFormatFilter] = useState('')
   const formatRef = useRef('')
   const [matchable, setMatchable] = useState(true)
   const matchableRef = useRef(true)
-  const [openFilter, setOpenFilter] = useState<'status' | 'source' | 'format' | 'sort' | null>(null)
+  const [openFilter, setOpenFilter] = useState<'status' | 'source' | null>(null)
+  const [filterOpen, setFilterOpen] = useState(false)
 
   const [items, setItems] = useState<Announcement[]>([])
   const [total, setTotal] = useState(0)
@@ -224,6 +223,7 @@ export default function Announcement() {
 
   useDidHide(() => {
     setOpenFilter(null)
+    setFilterOpen(false)
     setAccountOpen(false)
     setAnnouncementOpen(false)
   })
@@ -233,7 +233,7 @@ export default function Announcement() {
     Taro.stopPullDownRefresh()
   })
 
-  const toggleFilter = useCallback((name: 'status' | 'source' | 'format' | 'sort') => {
+  const toggleFilter = useCallback((name: 'status' | 'source') => {
     setOpenFilter((current) => (current === name ? null : name))
   }, [])
 
@@ -259,34 +259,20 @@ export default function Announcement() {
     [loadFirst]
   )
 
-  const chooseContentFormat = useCallback(
-    (value: string) => {
-      setOpenFilter(null)
-      if (value === formatRef.current) return
-      formatRef.current = value
-      setFormatFilter(value)
-      void loadFirst()
-    },
-    [loadFirst]
-  )
-
-  const chooseSort = useCallback(
-    (value: SortFilter) => {
-      setOpenFilter(null)
-      if (value === sortRef.current) return
-      sortRef.current = value
-      setSortFilter(value)
-      void loadFirst(statusRef.current, sourceRef.current, value)
-    },
-    [loadFirst]
-  )
-
-  const toggleMatchable = useCallback(
-    (value: boolean) => {
-      matchableRef.current = value
-      setMatchable(value)
-      setOpenFilter(null)
-      void loadFirst(statusRef.current, sourceRef.current, sortRef.current, value)
+  const applyMoreFilters = useCallback(
+    (value: AnnouncementFilterValue) => {
+      const changed =
+        value.contentFormat !== formatRef.current ||
+        value.sort !== sortRef.current ||
+        value.matchable !== matchableRef.current
+      formatRef.current = value.contentFormat
+      sortRef.current = value.sort
+      matchableRef.current = value.matchable
+      setFormatFilter(value.contentFormat)
+      setSortFilter(value.sort)
+      setMatchable(value.matchable)
+      setFilterOpen(false)
+      if (changed) void loadFirst()
     },
     [loadFirst]
   )
@@ -347,11 +333,8 @@ export default function Announcement() {
 
   const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
   const sourceLabel = SOURCE_FILTERS.find((item) => item.value === sourceFilter)?.label || ''
-  const sortLabel = SORT_FILTERS.find((item) => item.value === sortFilter)?.label || ''
-  const formatOptions = [
-    { value: '', label: '全部' },
-    ...contentFormats.map((name) => ({ value: name, label: name }))
-  ]
+  const moreFilterCount =
+    (formatFilter ? 1 : 0) + (sortFilter !== 'budget_desc' ? 1 : 0) + (matchable ? 0 : 1)
   const emptyTitle = matchable
     ? '当前筛选下没有可报名账号的通告'
     : formatFilter
@@ -441,79 +424,18 @@ export default function Announcement() {
           ) : null}
         </View>
 
-        <View className='announcement__filter-item'>
-          <View
-            className={`announcement__select${openFilter === 'format' ? ' announcement__select--open' : ''}`}
-            onClick={() => toggleFilter('format')}
-          >
-            <Text className='announcement__select-label'>内容形式</Text>
-            <Text className='announcement__select-value'>{formatFilter || '全部'}</Text>
-            <Text className='announcement__select-arrow'>
-              {openFilter === 'format' ? '▴' : '▾'}
-            </Text>
-          </View>
-          {openFilter === 'format' ? (
-            <View className='announcement__dropdown'>
-              {formatOptions.map((option) => (
-                <View
-                  className={`announcement__dropdown-item${
-                    option.value === formatFilter ? ' announcement__dropdown-item--active' : ''
-                  }`}
-                  key={option.value || 'all'}
-                  onClick={() => chooseContentFormat(option.value)}
-                >
-                  <Text>{option.label}</Text>
-                  {option.value === formatFilter ? (
-                    <Text className='announcement__dropdown-check'>✓</Text>
-                  ) : null}
-                </View>
-              ))}
-            </View>
+        <View
+          className={`announcement__filter-more${moreFilterCount > 0 ? ' announcement__filter-more--active' : ''}`}
+          onClick={() => {
+            setOpenFilter(null)
+            setFilterOpen(true)
+          }}
+        >
+          <Text>更多筛选</Text>
+          {moreFilterCount > 0 ? (
+            <Text className='announcement__filter-more-count'>{moreFilterCount}</Text>
           ) : null}
         </View>
-
-        <View className='announcement__filter-item'>
-          <View
-            className={`announcement__select${openFilter === 'sort' ? ' announcement__select--open' : ''}`}
-            onClick={() => toggleFilter('sort')}
-          >
-            <Text className='announcement__select-label'>排序</Text>
-            <Text className='announcement__select-value'>{sortLabel}</Text>
-            <Text className='announcement__select-arrow'>
-              {openFilter === 'sort' ? '▴' : '▾'}
-            </Text>
-          </View>
-          {openFilter === 'sort' ? (
-            <View className='announcement__dropdown'>
-              {SORT_FILTERS.map((option) => (
-                <View
-                  className={`announcement__dropdown-item${
-                    option.value === sortFilter ? ' announcement__dropdown-item--active' : ''
-                  }`}
-                  key={option.value}
-                  onClick={() => chooseSort(option.value)}
-                >
-                  <Text>{option.label}</Text>
-                  {option.value === sortFilter ? (
-                    <Text className='announcement__dropdown-check'>✓</Text>
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      </View>
-
-      <View className='announcement__matchable'>
-        <View className='announcement__matchable-text'>
-          <Text className='announcement__matchable-title'>只看有匹配账号</Text>
-          <Text className='announcement__matchable-desc'>按粉丝、受众、城市等级匹配</Text>
-        </View>
-        <Switch
-          checked={matchable}
-          color='#0b4f9e'
-          onChange={(event) => toggleMatchable(event.detail.value)}
-        />
       </View>
 
       <ScrollView
@@ -669,6 +591,18 @@ export default function Announcement() {
       </ScrollView>
 
       <H5TabBar />
+
+      {filterOpen ? (
+        <AnnouncementFilterModal
+          open
+          contentFormat={formatFilter}
+          sort={sortFilter}
+          matchable={matchable}
+          contentFormats={contentFormats}
+          onClose={() => setFilterOpen(false)}
+          onApply={applyMoreFilters}
+        />
+      ) : null}
 
       <ImportAccountModal open={accountOpen} onClose={() => setAccountOpen(false)} />
 
