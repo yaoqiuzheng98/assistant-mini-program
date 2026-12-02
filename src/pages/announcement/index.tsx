@@ -465,7 +465,7 @@ export default function Announcement() {
               <Text className='empty-card__title'>{emptyTitle}</Text>
               <Text className='empty-card__desc'>
                 {matchable
-                  ? '关闭开关可以查看全部通告，或先到账号池导入账号。'
+                  ? '在「更多筛选」中关闭开关可以查看全部通告，或先到账号池导入账号。'
                   : sourceFilter === 'private'
                     ? '可以导入一段品牌合作通告。'
                     : '系统会定时采集公开通告，稍后再来看看。'}
