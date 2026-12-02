@@ -66,15 +66,51 @@
   }
 }
 
+.account-swipe {
+  position: relative;
+  margin: 0 32rpx 10rpx;
+  overflow: hidden;
+  border-radius: 24rpx;
+  background: #c0392b;
+  box-shadow: 0 8rpx 24rpx rgba(17, 48, 92, 0.04);
+
+  &__action {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 150rpx;
+    background: #c0392b;
+    color: #ffffff;
+    font-size: 26rpx;
+    font-weight: 600;
+  }
+
+  &__action--pressed {
+    background: #a93226;
+  }
+
+  &__action--disabled {
+    background: #c9d2de;
+    color: #ffffff;
+  }
+}
+
 .account-card {
+  position: relative;
+  z-index: 2;
   display: flex;
   gap: 24rpx;
-  margin: 0 32rpx 10rpx;
+  width: 100%;
   padding: 14rpx 28rpx;
   border: 1rpx solid #e8eef7;
   border-radius: 24rpx;
   background: #ffffff;
-  box-shadow: 0 8rpx 24rpx rgba(17, 48, 92, 0.04);
+  will-change: transform;
 }
 
 .account-card--active {
@@ -170,39 +206,6 @@
     margin-top: 12rpx;
   }
 
-  &__actions {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 10rpx;
-  }
-
-  &__delete {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    height: 50rpx;
-    padding: 0 18rpx;
-    border: 1rpx solid #f0dada;
-    border-radius: 999rpx;
-    background: #fdf3f3;
-    color: #c0392b;
-    font-size: 21rpx;
-    font-weight: 600;
-    animation: account-delete-in 0.16s ease-out;
-  }
-
-  &__delete--pressed {
-    background: #fbe7e7;
-  }
-
-  &__delete--disabled {
-    border-color: #e3eaf4;
-    background: #f4f7fb;
-    color: #a7b1c2;
-  }
-
   &__sync {
     display: flex;
     flex-shrink: 0;
@@ -238,16 +241,5 @@
 @keyframes account-sync-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@keyframes account-delete-in {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
   }
 }

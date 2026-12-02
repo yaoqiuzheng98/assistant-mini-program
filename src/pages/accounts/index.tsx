@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
+import type { ITouchEvent } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, usePullDownRefresh } from '@tarojs/taro'
 
 import Avatar from '../../components/Avatar'
@@ -28,6 +29,30 @@ function syncSummary(job: AccountSyncJob): string {
   return lines.join('，')
 }
 
+const DELETE_ACTION_RPX = 150
+
+function rpxToPx(value: number): number {
+  try {
+    const info = Taro.getWindowInfo()
+    if (info?.windowWidth) return (value * info.windowWidth) / 750
+  } catch {
+    // 旧基础库没有 getWindowInfo 时按 375 宽度估算。
+  }
+  return value / 2
+}
+
+const DELETE_ACTION_WIDTH = rpxToPx(DELETE_ACTION_RPX)
+
+type CardSwipeState = {
+  id: string
+  startX: number
+  startY: number
+  baseOffset: number
+  wasOpen: boolean
+  horizontal: boolean
+  vertical: boolean
+}
+
 export default function Accounts() {
   usePageShare('小红书账号池')
 
@@ -41,8 +66,13 @@ export default function Accounts() {
   const [scrollTarget, setScrollTarget] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [deletingId, setDeletingId] = useState('')
-  const [deleteRevealId, setDeleteRevealId] = useState('')
-  const longPressAtRef = useRef(0)
+  const [openSwipeId, setOpenSwipeId] = useState('')
+  const [dragSwipeId, setDragSwipeId] = useState('')
+  const [dragOffset, setDragOffset] = useState(0)
+  const [swipeMoving, setSwipeMoving] = useState(false)
+  const cardSwipeRef = useRef<CardSwipeState | null>(null)
+  const cardOffsetRef = useRef(0)
+  const justSwipedRef = useRef(false)
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const finishedJob = useRef('')
   const pageVisible = useRef(true)
@@ -64,6 +94,7 @@ export default function Accounts() {
 
   useDidShow(() => {
     pageVisible.current = true
+    setOpenSwipeId('')
     syncTabBar(1)
     void loadAccounts()
     void loadSyncJob()
@@ -213,7 +244,7 @@ export default function Accounts() {
       await Api.deleteAccount(account.id)
       setAccounts((prev) => prev.filter((item) => item.id !== account.id))
       setTotal((prev) => Math.max(0, prev - 1))
-      setDeleteRevealId('')
+      setOpenSwipeId('')
       Taro.showToast({ title: '已删除', icon: 'success' }).catch(() => {})
       await loadAccounts()
     } catch (err) {
@@ -224,8 +255,83 @@ export default function Accounts() {
   }
 
   function goDetail(id: string) {
-    setDeleteRevealId('')
+    setOpenSwipeId('')
     Taro.navigateTo({ url: `/pages/account/detail/index?id=${encodeURIComponent(id)}` }).catch(() => {})
+  }
+
+  function handleCardTouchStart(accountId: string, event: ITouchEvent) {
+    const touch = event.touches[0]
+    if (!touch) return
+    const wasOpen = openSwipeId === accountId
+    if (openSwipeId && !wasOpen) setOpenSwipeId('')
+    const baseOffset = wasOpen ? -DELETE_ACTION_WIDTH : 0
+    cardOffsetRef.current = baseOffset
+    cardSwipeRef.current = {
+      id: accountId,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      baseOffset,
+      wasOpen,
+      horizontal: false,
+      vertical: false
+    }
+    setDragSwipeId(accountId)
+    setDragOffset(baseOffset)
+    setSwipeMoving(false)
+  }
+
+  function handleCardTouchMove(event: ITouchEvent) {
+    const state = cardSwipeRef.current
+    const touch = event.touches[0]
+    if (!state || !touch) return
+
+    const dx = touch.clientX - state.startX
+    const dy = touch.clientY - state.startY
+    if (!state.horizontal && !state.vertical) {
+      if (Math.abs(dx) < 8) return
+      if (Math.abs(dx) <= Math.abs(dy)) {
+        state.vertical = true
+        return
+      }
+      state.horizontal = true
+      setSwipeMoving(true)
+    }
+    if (!state.horizontal) return
+
+    const next = Math.max(-DELETE_ACTION_WIDTH, Math.min(0, state.baseOffset + dx))
+    cardOffsetRef.current = next
+    setDragOffset(next)
+  }
+
+  function handleCardTouchEnd() {
+    const state = cardSwipeRef.current
+    cardSwipeRef.current = null
+    setDragSwipeId('')
+    setSwipeMoving(false)
+    if (!state) return
+
+    if (state.horizontal) {
+      justSwipedRef.current = true
+      setTimeout(() => {
+        justSwipedRef.current = false
+      }, 300)
+    }
+    const shouldOpen = state.horizontal
+      ? cardOffsetRef.current <= -DELETE_ACTION_WIDTH / 2
+      : state.wasOpen
+    setOpenSwipeId(shouldOpen ? state.id : '')
+  }
+
+  function handleCardClick(accountId: string) {
+    if (justSwipedRef.current) {
+      justSwipedRef.current = false
+      return
+    }
+    if (openSwipeId === accountId) {
+      setOpenSwipeId('')
+      return
+    }
+    goDetail(accountId)
   }
 
   return (
@@ -288,94 +394,100 @@ export default function Accounts() {
       ) : null}
 
       <View className='accounts__list'>
-        {accounts.map((account) => (
-          <View
-            className='account-card'
-            id={`account-${account.id}`}
-            key={account.id}
-            hoverClass='account-card--active'
-            hoverStayTime={80}
-            onLongPress={() => {
-              longPressAtRef.current = Date.now()
-              setDeleteRevealId(account.id)
-            }}
-            onClick={() => {
-              if (Date.now() - longPressAtRef.current < 500) {
-                longPressAtRef.current = 0
-                return
-              }
-              if (deleteRevealId === account.id) {
-                setDeleteRevealId('')
-                return
-              }
-              goDetail(account.id)
-            }}
-          >
-            <Avatar
-              className='account-card__avatar'
-              src={mediaURL(account.avatar)}
-              name={account.name}
-            />
-
-            <View className='account-card__body'>
-              <View className='account-card__top'>
-                <Text className='account-card__name'>{account.name || '未命名'}</Text>
+        {accounts.map((account) => {
+          const offset =
+            dragSwipeId === account.id
+              ? dragOffset
+              : openSwipeId === account.id
+                ? -DELETE_ACTION_WIDTH
+                : 0
+          const dragging = dragSwipeId === account.id && swipeMoving
+          const actionDisabled = job?.status === 'running' || deletingId !== ''
+          return (
+            <View className='account-swipe' id={`account-${account.id}`} key={account.id}>
+              <View
+                className={`account-swipe__action${
+                  actionDisabled ? ' account-swipe__action--disabled' : ''
+                }`}
+                hoverClass='account-swipe__action--pressed'
+                hoverStayTime={60}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (!actionDisabled) void deleteAccount(account)
+                }}
+              >
+                {deletingId === account.id ? '删除中…' : '删除'}
               </View>
 
-              <Text className='account-card__redid'>小红书号：{account.red_id}</Text>
+              <View
+                className='account-card'
+                style={{
+                  transform: `translate3d(${offset}px, 0, 0)`,
+                  transition: dragging ? 'none' : 'transform 0.2s ease'
+                }}
+                catchMove={dragging}
+                onTouchStart={(event: ITouchEvent) => handleCardTouchStart(account.id, event)}
+                onTouchMove={handleCardTouchMove}
+                onTouchEnd={handleCardTouchEnd}
+                onTouchCancel={handleCardTouchEnd}
+                hoverClass='account-card--active'
+                hoverStayTime={80}
+                onClick={() => handleCardClick(account.id)}
+              >
+                <Avatar
+                  className='account-card__avatar'
+                  src={mediaURL(account.avatar)}
+                  name={account.name}
+                />
 
-              <View className='account-card__tags'>
-                {account.category ? <Text className='account-card__tag'>{account.category}</Text> : null}
-                <Text className='account-card__tag'>粉丝 {formatFans(account.fans)}</Text>
-                {account.audience ? <Text className='account-card__tag'>{account.audience}</Text> : null}
-                {account.city_tier ? <Text className='account-card__tag'>{account.city_tier}</Text> : null}
-              </View>
+                <View className='account-card__body'>
+                  <View className='account-card__top'>
+                    <Text className='account-card__name'>{account.name || '未命名'}</Text>
+                  </View>
 
-              <View className='account-card__footer'>
-                <Text className='account-card__synced'>
-                  上次同步：{formatShanghaiDateTime(account.last_synced_at) || '未同步'}
-                </Text>
-                <View className='account-card__actions'>
-                  {deleteRevealId === account.id ? (
+                  <Text className='account-card__redid'>小红书号：{account.red_id}</Text>
+
+                  <View className='account-card__tags'>
+                    {account.category ? (
+                      <Text className='account-card__tag'>{account.category}</Text>
+                    ) : null}
+                    <Text className='account-card__tag'>粉丝 {formatFans(account.fans)}</Text>
+                    {account.audience ? (
+                      <Text className='account-card__tag'>{account.audience}</Text>
+                    ) : null}
+                    {account.city_tier ? (
+                      <Text className='account-card__tag'>{account.city_tier}</Text>
+                    ) : null}
+                  </View>
+
+                  <View className='account-card__footer'>
+                    <Text className='account-card__synced'>
+                      上次同步：{formatShanghaiDateTime(account.last_synced_at) || '未同步'}
+                    </Text>
                     <View
-                      className={`account-card__delete${
-                        job?.status === 'running' || deletingId !== ''
-                          ? ' account-card__delete--disabled'
-                          : ''
+                      className={`account-card__sync${
+                        job?.status === 'running' ? ' account-card__sync--disabled' : ''
                       }`}
-                      hoverClass='account-card__delete--pressed'
-                      hoverStayTime={60}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        if (job?.status !== 'running' && !deletingId) void deleteAccount(account)
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        if (job?.status !== 'running') void startSync(account.id)
                       }}
                     >
-                      {deletingId === account.id ? '删除中…' : '删除'}
+                      {job?.status === 'running' && job.current_account_id === account.id ? (
+                        <>
+                          <View className='account-card__sync-spinner' />
+                          <Text>同步中</Text>
+                        </>
+                      ) : (
+                        '同步'
+                      )}
                     </View>
-                  ) : null}
-                  <View
-                    className={`account-card__sync${
-                      job?.status === 'running' ? ' account-card__sync--disabled' : ''
-                    }`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (job?.status !== 'running') void startSync(account.id)
-                    }}
-                  >
-                    {job?.status === 'running' && job.current_account_id === account.id ? (
-                      <>
-                        <View className='account-card__sync-spinner' />
-                        <Text>同步中</Text>
-                      </>
-                    ) : (
-                      '同步'
-                    )}
                   </View>
                 </View>
               </View>
             </View>
-          </View>
-        ))}
+          )
+        })}
       </View>
         </View>
       </ScrollView>
