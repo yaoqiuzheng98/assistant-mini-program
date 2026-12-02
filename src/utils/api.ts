@@ -359,6 +359,7 @@ export interface AccountQuery {
 export interface AnnouncementQuery {
   keyword?: string
   status?: string
+  visibility?: 'public' | 'private'
   page?: number
   page_size?: number
 }

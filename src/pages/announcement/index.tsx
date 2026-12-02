@@ -1,6 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, Text, View } from '@tarojs/components'
-import type { ITouchEvent } from '@tarojs/components'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Picker, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, usePullDownRefresh } from '@tarojs/taro'
 
 import H5TabBar from '../../components/H5TabBar'
@@ -21,10 +20,6 @@ import {
 } from '../../utils/announcement'
 import './index.scss'
 
-const DRAG_START = 6
-const ANIMATION_MS = 220
-const EMPTY_ITEMS: Announcement[] = []
-
 function formatDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
@@ -37,20 +32,8 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : '请求失败'
 }
 
-function initialWindowWidth(): number {
-  try {
-    return Taro.getWindowInfo().windowWidth || 375
-  } catch {
-    return 375
-  }
-}
-
 type StatusFilter = AnnouncementStatus | 'all'
-
-type StatusCache = {
-  items: Announcement[]
-  total: number
-}
+type SourceFilter = 'public' | 'private'
 
 const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'unregistered', label: ANNOUNCEMENT_STATUS_LABELS.unregistered },
@@ -60,64 +43,230 @@ const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'all', label: '全部' }
 ]
 
-type StatusPageProps = {
-  status: StatusFilter
-  width: number
-  items: Announcement[]
-  loading: boolean
-  error: string
-  active: boolean
-  refreshing: boolean
-  onRetry: () => void
-  onRefresh: () => void
-  onImport: () => void
-  onViewAll: () => void
-  onDetail: (id: string) => void
-  onMatches: (id: string) => void
-  onComplete: (id: string) => void
-  onTouchStart: (event: ITouchEvent) => void
-  onTouchMove: (event: ITouchEvent) => void
-  onTouchEnd: (event: ITouchEvent) => void
-}
+const SOURCE_FILTERS: Array<{ value: SourceFilter; label: string }> = [
+  { value: 'public', label: '系统通告' },
+  { value: 'private', label: '个人导入' }
+]
 
-const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
-  status,
-  width,
-  items,
-  loading,
-  error,
-  active,
-  refreshing,
-  onRetry,
-  onRefresh,
-  onImport,
-  onViewAll,
-  onDetail,
-  onMatches,
-  onComplete,
-  onTouchStart,
-  onTouchMove,
-  onTouchEnd
-}: StatusPageProps) {
+export default function Announcement() {
+  usePageShare('小红书通告池')
+
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('unregistered')
+  const statusRef = useRef<StatusFilter>('unregistered')
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('public')
+  const sourceRef = useRef<SourceFilter>('public')
+
+  const [items, setItems] = useState<Announcement[]>([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshingRef = useRef(false)
+  const requestSeq = useRef(0)
+  const completingRef = useRef(false)
+
+  const [accountOpen, setAccountOpen] = useState(false)
+  const [announcementOpen, setAnnouncementOpen] = useState(false)
+
+  const load = useCallback(
+    async (status = statusRef.current, source = sourceRef.current) => {
+      const seq = ++requestSeq.current
+      setLoading(true)
+      setError('')
+      try {
+        const data = await Api.listAnnouncements({
+          status: status === 'all' ? undefined : status,
+          visibility: source,
+          page: 1,
+          page_size: 50
+        })
+        if (seq !== requestSeq.current) return
+        setItems(data.items || [])
+        setTotal(data.total || 0)
+      } catch (err) {
+        if (seq !== requestSeq.current) return
+        setItems([])
+        setTotal(0)
+        setError(errorMessage(err))
+      } finally {
+        if (seq === requestSeq.current) setLoading(false)
+      }
+    },
+    []
+  )
+
+  const refresh = useCallback(async () => {
+    if (refreshingRef.current) return
+    refreshingRef.current = true
+    setRefreshing(true)
+    await load()
+    refreshingRef.current = false
+    setRefreshing(false)
+  }, [load])
+
+  useEffect(() => {
+    const handler = (target: ImportTarget) => {
+      if (!isCurrentPage('pages/announcement/index')) return
+      if (target === 'account') {
+        setAccountOpen(true)
+      } else {
+        setAnnouncementOpen(true)
+      }
+    }
+    Taro.eventCenter.on('assistant:open-import', handler)
+    return () => {
+      Taro.eventCenter.off('assistant:open-import', handler)
+    }
+  }, [])
+
+  useDidShow(() => {
+    syncTabBar(2)
+    void load()
+  })
+
+  useDidHide(() => {
+    setAccountOpen(false)
+    setAnnouncementOpen(false)
+  })
+
+  usePullDownRefresh(async () => {
+    await load()
+    Taro.stopPullDownRefresh()
+  })
+
+  const selectStatus = useCallback(
+    (index: number) => {
+      const next = STATUS_FILTERS[index]
+      if (!next || next.value === statusRef.current) return
+      statusRef.current = next.value
+      setStatusFilter(next.value)
+      void load(next.value, sourceRef.current)
+    },
+    [load]
+  )
+
+  const selectSource = useCallback(
+    (index: number) => {
+      const next = SOURCE_FILTERS[index]
+      if (!next || next.value === sourceRef.current) return
+      sourceRef.current = next.value
+      setSourceFilter(next.value)
+      void load(statusRef.current, next.value)
+    },
+    [load]
+  )
+
+  const goDetail = useCallback((id: string) => {
+    Taro.navigateTo({ url: `/pages/announcement/detail/index?id=${encodeURIComponent(id)}` }).catch(
+      () => {}
+    )
+  }, [])
+
+  const goMatches = useCallback((id: string) => {
+    Taro.navigateTo({
+      url: `/pages/announcement/matches/index?id=${encodeURIComponent(id)}`
+    }).catch(() => {})
+  }, [])
+
+  const completeAnnouncement = useCallback(
+    async (id: string) => {
+      if (completingRef.current) return
+      let confirmed = false
+      try {
+        const result = await Taro.showModal({
+          title: '标记已完成',
+          content: '确认将该通告下你报名的所有账号标记为已完成？',
+          confirmText: '确认完成',
+          cancelText: '取消',
+          confirmColor: '#1e7f4f'
+        })
+        confirmed = result.confirm
+      } catch {
+        return
+      }
+      if (!confirmed) return
+
+      completingRef.current = true
+      try {
+        await Api.completeAnnouncement(id)
+        Taro.showToast({ title: '已标记完成', icon: 'success' }).catch(() => {})
+        await load()
+      } catch (err) {
+        Taro.showToast({ title: errorMessage(err), icon: 'none' }).catch(() => {})
+      } finally {
+        completingRef.current = false
+      }
+    },
+    [load]
+  )
+
+  const openImport = useCallback(() => setAnnouncementOpen(true), [])
+
+  const handleImported = useCallback(() => {
+    statusRef.current = 'unregistered'
+    setStatusFilter('unregistered')
+    sourceRef.current = 'private'
+    setSourceFilter('private')
+    void load('unregistered', 'private')
+  }, [load])
+
+  const statusIndex = STATUS_FILTERS.findIndex((item) => item.value === statusFilter)
+  const sourceIndex = SOURCE_FILTERS.findIndex((item) => item.value === sourceFilter)
+  const statusLabel = STATUS_FILTERS[statusIndex]?.label || ''
+  const sourceLabel = SOURCE_FILTERS[sourceIndex]?.label || ''
   const emptyTitle =
-    status === 'unregistered'
-      ? '还没有未报名的通告'
-      : status === 'all'
-        ? '还没有通告'
-        : `没有${STATUS_FILTERS.find((item) => item.value === status)?.label || ''}的通告`
+    statusFilter === 'unregistered'
+      ? sourceFilter === 'public'
+        ? '还没有未报名的系统通告'
+        : '还没有未报名的个人通告'
+      : statusFilter === 'all'
+        ? sourceFilter === 'public'
+          ? '还没有系统通告'
+          : '还没有个人导入的通告'
+        : `没有${statusLabel}的通告`
 
   return (
-    <View className='announcement__status-page' style={{ width: `${width}px` }}>
+    <View className='page announcement'>
+      <PageHeader title='通告池' center={`共${total}条`} />
+
+      <View className='announcement__filter'>
+        <View className='announcement__filter-item'>
+          <Picker
+            mode='selector'
+            range={STATUS_FILTERS.map((item) => item.label)}
+            value={statusIndex}
+            onChange={(e) => selectStatus(Number(e.detail.value))}
+          >
+            <View className='announcement__select'>
+              <Text className='announcement__select-label'>状态</Text>
+              <Text className='announcement__select-value'>{statusLabel}</Text>
+              <Text className='announcement__select-arrow'>▾</Text>
+            </View>
+          </Picker>
+        </View>
+
+        <View className='announcement__filter-item'>
+          <Picker
+            mode='selector'
+            range={SOURCE_FILTERS.map((item) => item.label)}
+            value={sourceIndex}
+            onChange={(e) => selectSource(Number(e.detail.value))}
+          >
+            <View className='announcement__select'>
+              <Text className='announcement__select-label'>来源</Text>
+              <Text className='announcement__select-value'>{sourceLabel}</Text>
+              <Text className='announcement__select-arrow'>▾</Text>
+            </View>
+          </Picker>
+        </View>
+      </View>
+
       <ScrollView
         scrollY
-        className='announcement__page-scroll'
-        refresherEnabled={active}
-        refresherTriggered={active && refreshing}
-        onRefresherRefresh={onRefresh}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={onTouchEnd}
+        className='announcement__scroll'
+        refresherEnabled
+        refresherTriggered={refreshing}
+        onRefresherRefresh={refresh}
       >
         <View className='announcement__scroll-inner'>
           {loading ? <View className='announcement__state'>正在加载通告…</View> : null}
@@ -125,7 +274,7 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
           {!loading && error ? (
             <View className='announcement__state announcement__state--error'>
               <Text>{error}</Text>
-              <View className='announcement__retry' onClick={onRetry}>
+              <View className='announcement__retry' onClick={() => void load()}>
                 重新加载
               </View>
             </View>
@@ -135,19 +284,13 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
             <View className='empty-card'>
               <Text className='empty-card__title'>{emptyTitle}</Text>
               <Text className='empty-card__desc'>
-                {status === 'unregistered'
-                  ? '粘贴一段品牌合作通告，或直接导入通告链接。'
-                  : '切换到全部，看看其他状态的通告。'}
+                {sourceFilter === 'private'
+                  ? '可以导入一段品牌合作通告。'
+                  : '系统会定时采集公开通告，稍后再来看看。'}
               </Text>
-              {status === 'unregistered' || status === 'all' ? (
-                <View className='ghost-btn' onClick={onImport}>
-                  导入第一条通告
-                </View>
-              ) : (
-                <View className='ghost-btn' onClick={onViewAll}>
-                  查看全部通告
-                </View>
-              )}
+              <View className='ghost-btn' onClick={openImport}>
+                导入个人通告
+              </View>
             </View>
           ) : null}
 
@@ -171,7 +314,7 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
                   key={item.id}
                   hoverClass='announcement-card--active'
                   hoverStayTime={80}
-                  onClick={() => onDetail(item.id)}
+                  onClick={() => goDetail(item.id)}
                 >
                   <View className='announcement-card__top'>
                     <Text className='announcement-card__title'>
@@ -213,7 +356,7 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
                           className='announcement-card__match'
                           onClick={(e) => {
                             e.stopPropagation()
-                            onMatches(item.id)
+                            goMatches(item.id)
                           }}
                         >
                           {itemStatus === 'unregistered' ? '匹配账号' : '继续报名'}
@@ -224,7 +367,7 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
                           className='announcement-card__complete'
                           onClick={(e) => {
                             e.stopPropagation()
-                            onComplete(item.id)
+                            void completeAnnouncement(item.id)
                           }}
                         >
                           点击完成
@@ -248,389 +391,10 @@ const AnnouncementStatusPage = memo(function AnnouncementStatusPage({
           </View>
         </View>
       </ScrollView>
-    </View>
-  )
-})
-
-export default function Announcement() {
-  usePageShare('小红书通告池')
-
-  const [cache, setCache] = useState<Partial<Record<StatusFilter, StatusCache>>>({})
-  const [errors, setErrors] = useState<Partial<Record<StatusFilter, string>>>({})
-  const [loadingAll, setLoadingAll] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-  const refreshingRef = useRef(false)
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('unregistered')
-  const statusRef = useRef<StatusFilter>('unregistered')
-  const [windowWidth] = useState(initialWindowWidth)
-  const [dragX, setDragX] = useState(0)
-  const [animating, setAnimating] = useState(false)
-  const dragXRef = useRef(0)
-  const dragState = useRef<{ startX: number; startY: number; horizontal: boolean } | null>(
-    null
-  )
-  const animatingRef = useRef(false)
-  const pendingDelta = useRef<1 | -1 | 0>(0)
-  const animationTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const justDragged = useRef(false)
-  const completingRef = useRef(false)
-  const [accountOpen, setAccountOpen] = useState(false)
-  const [announcementOpen, setAnnouncementOpen] = useState(false)
-
-  const loadAllStatuses = useCallback(async () => {
-    setLoadingAll(true)
-    try {
-      const results = await Promise.all(
-        STATUS_FILTERS.map(({ value }) =>
-          Api.listAnnouncements({
-            status: value === 'all' ? undefined : value,
-            page: 1,
-            page_size: 50
-          })
-            .then((data) => ({ value, data, error: null as unknown }))
-            .catch((error) => ({ value, data: null, error }))
-        )
-      )
-
-      const nextCache: Partial<Record<StatusFilter, StatusCache>> = {}
-      const nextErrors: Partial<Record<StatusFilter, string>> = {}
-      results.forEach((result) => {
-        if (result.data) {
-          nextCache[result.value] = {
-            items: result.data.items || [],
-            total: result.data.total || 0
-          }
-        } else {
-          nextErrors[result.value] = errorMessage(result.error)
-        }
-      })
-      setCache(nextCache)
-      setErrors(nextErrors)
-    } finally {
-      setLoadingAll(false)
-    }
-  }, [])
-
-  const refreshAnnouncements = useCallback(async () => {
-    if (refreshingRef.current) return
-    refreshingRef.current = true
-    setRefreshing(true)
-    await loadAllStatuses()
-    refreshingRef.current = false
-    setRefreshing(false)
-  }, [loadAllStatuses])
-
-  useEffect(() => {
-    return () => {
-      if (animationTimer.current) clearTimeout(animationTimer.current)
-    }
-  }, [])
-
-  useDidShow(() => {
-    syncTabBar(2)
-    void loadAllStatuses()
-  })
-
-  useDidHide(() => {
-    setAccountOpen(false)
-    setAnnouncementOpen(false)
-  })
-
-  useEffect(() => {
-    const handler = (target: ImportTarget) => {
-      if (!isCurrentPage('pages/announcement/index')) return
-      if (target === 'account') {
-        setAccountOpen(true)
-      } else {
-        setAnnouncementOpen(true)
-      }
-    }
-    Taro.eventCenter.on('assistant:open-import', handler)
-    return () => {
-      Taro.eventCenter.off('assistant:open-import', handler)
-    }
-  }, [])
-
-  usePullDownRefresh(async () => {
-    await loadAllStatuses()
-    Taro.stopPullDownRefresh()
-  })
-
-  const selectStatus = useCallback((next: StatusFilter) => {
-    if (next === statusRef.current) return
-    if (animatingRef.current) {
-      if (animationTimer.current) {
-        clearTimeout(animationTimer.current)
-        animationTimer.current = null
-      }
-      pendingDelta.current = 0
-      animatingRef.current = false
-      dragXRef.current = 0
-      setDragX(0)
-      setAnimating(false)
-    }
-    statusRef.current = next
-    setStatusFilter(next)
-  }, [])
-
-  const switchStatusBy = useCallback((delta: 1 | -1) => {
-    const index = STATUS_FILTERS.findIndex((item) => item.value === statusRef.current)
-    const target = index + delta
-    if (target < 0 || target >= STATUS_FILTERS.length) return false
-    const next = STATUS_FILTERS[target].value
-    statusRef.current = next
-    setStatusFilter(next)
-    return true
-  }, [])
-
-  const endAnimation = useCallback(() => {
-    const delta = pendingDelta.current
-    pendingDelta.current = 0
-    if (delta) switchStatusBy(delta)
-    dragXRef.current = 0
-    setDragX(0)
-    animatingRef.current = false
-    setAnimating(false)
-  }, [switchStatusBy])
-
-  const animateToStatus = useCallback(
-    (delta: 1 | -1) => {
-      if (animatingRef.current) return
-      const index = STATUS_FILTERS.findIndex((item) => item.value === statusRef.current)
-      const valid = index + delta >= 0 && index + delta < STATUS_FILTERS.length
-
-      pendingDelta.current = valid ? delta : 0
-      animatingRef.current = true
-      setAnimating(true)
-      dragXRef.current = valid ? (delta > 0 ? -windowWidth : windowWidth) : 0
-      setDragX(dragXRef.current)
-
-      animationTimer.current = setTimeout(() => {
-        animationTimer.current = null
-        endAnimation()
-      }, ANIMATION_MS)
-    },
-    [endAnimation, windowWidth]
-  )
-
-  const handleTouchStart = useCallback(
-    (event: ITouchEvent) => {
-      if (animatingRef.current) {
-        if (animationTimer.current) {
-          clearTimeout(animationTimer.current)
-          animationTimer.current = null
-        }
-        endAnimation()
-      }
-      const touch = event.touches[0]
-      if (!touch) return
-      dragState.current = {
-        startX: touch.clientX,
-        startY: touch.clientY,
-        horizontal: false
-      }
-    },
-    [endAnimation]
-  )
-
-  const handleTouchMove = useCallback(
-    (event: ITouchEvent) => {
-      const state = dragState.current
-      const touch = event.touches[0]
-      if (!state || !touch || animatingRef.current) return
-
-      const dx = touch.clientX - state.startX
-      const dy = touch.clientY - state.startY
-      if (!state.horizontal) {
-        if (Math.abs(dx) < DRAG_START) return
-        if (Math.abs(dx) <= Math.abs(dy)) {
-          dragState.current = null
-          return
-        }
-        state.horizontal = true
-      }
-
-      const next = Math.max(-windowWidth, Math.min(windowWidth, dx))
-      dragXRef.current = next
-      setDragX(next)
-    },
-    [windowWidth]
-  )
-
-  const finishDrag = useCallback(() => {
-    const state = dragState.current
-    dragState.current = null
-    if (!state?.horizontal || animatingRef.current) return
-
-    justDragged.current = true
-    setTimeout(() => {
-      justDragged.current = false
-    }, 300)
-
-    const threshold = windowWidth * 0.2
-    if (dragXRef.current <= -threshold) {
-      animateToStatus(1)
-    } else if (dragXRef.current >= threshold) {
-      animateToStatus(-1)
-    } else {
-      pendingDelta.current = 0
-      animatingRef.current = true
-      setAnimating(true)
-      dragXRef.current = 0
-      setDragX(0)
-      animationTimer.current = setTimeout(() => {
-        animationTimer.current = null
-        endAnimation()
-      }, ANIMATION_MS)
-    }
-  }, [animateToStatus, endAnimation, windowWidth])
-
-  const goDetail = useCallback((id: string) => {
-    if (justDragged.current) return
-    Taro.navigateTo({ url: `/pages/announcement/detail/index?id=${encodeURIComponent(id)}` }).catch(
-      () => {}
-    )
-  }, [])
-
-  const goMatches = useCallback((id: string) => {
-    if (justDragged.current) return
-    Taro.navigateTo({
-      url: `/pages/announcement/matches/index?id=${encodeURIComponent(id)}`
-    }).catch(() => {})
-  }, [])
-
-  const completeAnnouncement = useCallback(
-    async (id: string) => {
-      if (completingRef.current) return
-      let confirmed = false
-      try {
-        const result = await Taro.showModal({
-          title: '标记已完成',
-          content: '确认将该通告下你报名的所有账号标记为已完成？',
-          confirmText: '确认完成',
-          cancelText: '取消',
-          confirmColor: '#1e7f4f'
-        })
-        confirmed = result.confirm
-      } catch {
-        return
-      }
-      if (!confirmed) return
-
-      completingRef.current = true
-      try {
-        await Api.completeAnnouncement(id)
-        Taro.showToast({ title: '已标记完成', icon: 'success' }).catch(() => {})
-        await loadAllStatuses()
-      } catch (err) {
-        Taro.showToast({ title: errorMessage(err), icon: 'none' }).catch(() => {})
-      } finally {
-        completingRef.current = false
-      }
-    },
-    [loadAllStatuses]
-  )
-
-  const openImport = useCallback(() => setAnnouncementOpen(true), [])
-  const viewAll = useCallback(() => selectStatus('all'), [selectStatus])
-  const retry = useCallback(() => void loadAllStatuses(), [loadAllStatuses])
-  const handleRefresh = useCallback(() => {
-    void refreshAnnouncements()
-  }, [refreshAnnouncements])
-
-  const handleImported = useCallback(() => {
-    statusRef.current = 'unregistered'
-    setStatusFilter('unregistered')
-    dragXRef.current = 0
-    setDragX(0)
-    void loadAllStatuses()
-  }, [loadAllStatuses])
-
-  const statusIndex = useMemo(
-    () => STATUS_FILTERS.findIndex((item) => item.value === statusFilter),
-    [statusFilter]
-  )
-  const pageStatuses = useMemo<Array<StatusFilter | null>>(() => {
-    const prev = statusIndex > 0 ? STATUS_FILTERS[statusIndex - 1].value : null
-    const next =
-      statusIndex >= 0 && statusIndex < STATUS_FILTERS.length - 1
-        ? STATUS_FILTERS[statusIndex + 1].value
-        : null
-    return [prev, STATUS_FILTERS[statusIndex]?.value || 'unregistered', next]
-  }, [statusIndex])
-
-  const currentData = cache[statusFilter]
-  const total = currentData?.total || 0
-  const trackOffset = -windowWidth + dragX
-
-  return (
-    <View className='page announcement'>
-      <PageHeader title='通告池' center={`共${total}条`} />
-
-      <View className='announcement__filter'>
-        {STATUS_FILTERS.map((option) => (
-          <View
-            className={`announcement__filter-item pill-btn${
-              statusFilter === option.value ? ' pill-btn--active' : ''
-            }`}
-            key={option.value}
-            onClick={() => selectStatus(option.value)}
-          >
-            {option.label}
-          </View>
-        ))}
-      </View>
-
-      <View className='announcement__pager'>
-        <View
-          className='announcement__track'
-          style={{
-            width: `${windowWidth * 3}px`,
-            transform: `translate3d(${trackOffset}px, 0, 0)`,
-            transition: animating
-              ? `transform ${ANIMATION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`
-              : 'none'
-          }}
-        >
-          {pageStatuses.map((status, index) =>
-            status ? (
-              <AnnouncementStatusPage
-                key={status}
-                status={status}
-                width={windowWidth}
-                items={cache[status]?.items || EMPTY_ITEMS}
-                loading={!cache[status] && loadingAll}
-                error={errors[status] || ''}
-                active={status === statusFilter}
-                refreshing={status === statusFilter ? refreshing : false}
-                onRetry={retry}
-                onRefresh={handleRefresh}
-                onImport={openImport}
-                onViewAll={viewAll}
-                onDetail={goDetail}
-                onMatches={goMatches}
-                onComplete={completeAnnouncement}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={finishDrag}
-              />
-            ) : (
-              <View
-                className='announcement__status-page'
-                key={`blank-${index}`}
-                style={{ width: `${windowWidth}px` }}
-              />
-            )
-          )}
-        </View>
-      </View>
 
       <H5TabBar />
 
-      <ImportAccountModal
-        open={accountOpen}
-        onClose={() => setAccountOpen(false)}
-      />
+      <ImportAccountModal open={accountOpen} onClose={() => setAccountOpen(false)} />
 
       <ImportAnnouncementModal
         open={announcementOpen}
