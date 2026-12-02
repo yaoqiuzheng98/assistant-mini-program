@@ -397,8 +397,8 @@ export const Api = {
   updateAccount: (id: string, patch: Partial<Account>) =>
     request<Account>(`/accounts/${id}`, { method: 'PATCH', data: patch }),
 
-  archiveAccount: (id: string) =>
-    request<{ id: string }>(`/accounts/${id}/archive`, { method: 'POST' }),
+  deleteAccount: (id: string) =>
+    request<{ id: string }>(`/accounts/${id}`, { method: 'DELETE' }),
 
   startAccountSync: (accountID?: string) =>
     request<AccountSyncJob>('/accounts/sync', {

@@ -195,7 +195,7 @@ export default function Accounts() {
     try {
       const result = await Taro.showModal({
         title: '删除账号',
-        content: `确认删除「${account.name || account.red_id}」？删除后会从账号池移除，历史日程和报名记录保留。`,
+        content: `确认删除「${account.name || account.red_id}」？账号、历史日程和报名记录会一起删除，且不可恢复。`,
         confirmText: '删除',
         cancelText: '取消',
         confirmColor: '#c0392b'
@@ -208,7 +208,7 @@ export default function Accounts() {
 
     setDeletingId(account.id)
     try {
-      await Api.archiveAccount(account.id)
+      await Api.deleteAccount(account.id)
       setAccounts((prev) => prev.filter((item) => item.id !== account.id))
       setTotal((prev) => Math.max(0, prev - 1))
       Taro.showToast({ title: '已删除', icon: 'success' }).catch(() => {})
