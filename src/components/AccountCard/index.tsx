@@ -27,6 +27,10 @@ function rpxToPx(value: number): number {
 const WINDOW_WIDTH = windowWidthPx()
 const ACTION_WIDTH = rpxToPx(DELETE_ACTION_RPX)
 const CARD_WIDTH = Math.max(0, WINDOW_WIDTH - rpxToPx(PAGE_SIDE_RPX))
+// 卡片比可视区域多出几像素压住删除按钮，避免右侧露出红线。
+const SEAM_OVERLAP = 4
+const CARD_BOX_WIDTH = CARD_WIDTH + SEAM_OVERLAP
+const OPEN_OFFSET = ACTION_WIDTH + SEAM_OVERLAP
 
 type Props = {
   account: Account
@@ -126,8 +130,8 @@ function AccountCard({
   onSync,
   onDelete
 }: Props) {
-  const [scrollLeft, setScrollLeft] = useState(open ? ACTION_WIDTH : 0)
-  const scrollLeftRef = useRef(open ? ACTION_WIDTH : 0)
+  const [scrollLeft, setScrollLeft] = useState(open ? OPEN_OFFSET : 0)
+  const scrollLeftRef = useRef(open ? OPEN_OFFSET : 0)
   const lastScrollAtRef = useRef(0)
   const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const snapAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -146,7 +150,7 @@ function AccountCard({
   }
 
   useEffect(() => {
-    scrollTo(open ? ACTION_WIDTH : 0)
+    scrollTo(open ? OPEN_OFFSET : 0)
     // scrollTo 只依赖 ref 和 setState，不需要进入依赖数组。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -168,8 +172,8 @@ function AccountCard({
   }
 
   function snap() {
-    const nextOpen = scrollLeftRef.current > ACTION_WIDTH / 2
-    scrollTo(nextOpen ? ACTION_WIDTH : 0)
+    const nextOpen = scrollLeftRef.current > OPEN_OFFSET / 2
+    scrollTo(nextOpen ? OPEN_OFFSET : 0)
     if (nextOpen) onOpen(account.id)
     else onClose()
   }
@@ -190,7 +194,7 @@ function AccountCard({
 
   function handleClick() {
     if (Date.now() - lastScrollAtRef.current < 250) return
-    if (scrollLeftRef.current > ACTION_WIDTH / 2) {
+    if (scrollLeftRef.current > OPEN_OFFSET / 2) {
       scrollTo(0)
       onClose()
       return
@@ -212,11 +216,11 @@ function AccountCard({
       >
         <View
           className='account-swipe__track'
-          style={{ width: `${CARD_WIDTH + ACTION_WIDTH}px` }}
+          style={{ width: `${CARD_BOX_WIDTH + ACTION_WIDTH}px` }}
         >
           <View
             className='account-card'
-            style={{ width: `${CARD_WIDTH}px` }}
+            style={{ width: `${CARD_BOX_WIDTH}px` }}
             hoverClass='account-card--active'
             hoverStayTime={80}
             onClick={handleClick}
