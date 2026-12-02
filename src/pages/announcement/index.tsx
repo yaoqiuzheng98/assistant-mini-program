@@ -527,11 +527,7 @@ export default function Announcement() {
               const itemStatus = normalizeAnnouncementStatus(item.status)
               const thresholdTags = [
                 !isUnlimited(item.audience) ? `受众 ${item.audience}` : '',
-                !isUnlimited(item.city)
-                  ? `地区 ${item.city}`
-                  : !isUnlimited(item.city_tier)
-                    ? `城市 ${item.city_tier}`
-                    : '',
+                !isUnlimited(item.content_format) ? `内容形式 ${item.content_format}` : '',
                 fans ? `粉丝 ${fans}` : ''
               ].filter(Boolean)
 
