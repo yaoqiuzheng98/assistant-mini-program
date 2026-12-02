@@ -55,6 +55,8 @@ export default function AnnouncementFilterModal({
   return (
     <View className='filter-modal' catchMove onClick={onClose}>
       <View className='filter-modal__panel' onClick={(event) => event.stopPropagation()}>
+        <View className='filter-modal__handle' />
+
         <View className='filter-modal__head'>
           <View>
             <Text className='filter-modal__title'>更多筛选</Text>

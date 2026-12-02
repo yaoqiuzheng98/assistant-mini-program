@@ -9,10 +9,13 @@
     position: relative;
     z-index: 100;
     display: flex;
+    align-items: center;
     flex-shrink: 0;
-    gap: 12rpx;
-    padding: 4rpx 32rpx 16rpx;
-    background: #f4f7fb;
+    margin: 6rpx 32rpx 16rpx;
+    padding: 6rpx;
+    border-radius: 22rpx;
+    background: #ffffff;
+    box-shadow: 0 8rpx 24rpx rgba(17, 48, 92, 0.06);
   }
 
   &__filter-item {
@@ -21,41 +24,61 @@
     min-width: 0;
   }
 
+  &__filter-item + &__filter-item::before {
+    position: absolute;
+    top: 18rpx;
+    bottom: 18rpx;
+    left: -1rpx;
+    width: 1rpx;
+    background: #edf1f7;
+    content: '';
+  }
+
   &__filter-more {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     gap: 6rpx;
-    height: 64rpx;
-    padding: 0 20rpx;
-    border: 1rpx solid #d7e1ef;
-    border-radius: 12rpx;
-    background: #ffffff;
-    color: #172033;
+    height: 72rpx;
+    padding: 0 18rpx;
+    border: none;
+    border-radius: 16rpx;
+    background: transparent;
+    color: #0b4f9e;
     font-size: 24rpx;
     font-weight: 600;
     box-sizing: border-box;
   }
 
   &__filter-more--active {
-    border-color: #0b4f9e;
-    background: #eef5ff;
-    color: #0b4f9e;
+    background: #0b4f9e;
+    color: #ffffff;
+    box-shadow: 0 6rpx 16rpx rgba(11, 79, 158, 0.22);
+  }
+
+  &__filter-more--pressed {
+    opacity: 0.82;
   }
 
   &__filter-more-count {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 28rpx;
-    height: 28rpx;
-    padding: 0 6rpx;
-    border-radius: 14rpx;
+    min-width: 30rpx;
+    height: 30rpx;
+    padding: 0 7rpx;
+    border-radius: 15rpx;
     background: #0b4f9e;
     color: #ffffff;
     font-size: 18rpx;
     box-sizing: border-box;
+  }
+
+  &__filter-more--active &__filter-more-count {
+    background: #ffffff;
+    color: #0b4f9e;
   }
 
   &__filter-overlay {
@@ -72,18 +95,22 @@
     display: flex;
     align-items: center;
     width: 100%;
-    height: 64rpx;
+    height: 72rpx;
     padding: 0 16rpx;
-    border: 1rpx solid #d7e1ef;
-    border-radius: 12rpx;
-    background: #ffffff;
+    border: none;
+    border-radius: 16rpx;
+    background: transparent;
     box-sizing: border-box;
+  }
+
+  &__select--pressed {
+    background: #f2f7ff;
   }
 
   &__select-label {
     flex-shrink: 0;
-    margin-right: 6rpx;
-    color: #8a94a6;
+    margin-right: 8rpx;
+    color: #98a4b5;
     font-size: 20rpx;
   }
 
@@ -92,36 +119,53 @@
     min-width: 0;
     overflow: hidden;
     color: #172033;
-    font-size: 24rpx;
+    font-size: 25rpx;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   &__select-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    margin-left: 6rpx;
-    color: #8a94a6;
-    font-size: 18rpx;
+    width: 30rpx;
+    height: 30rpx;
+    margin-left: 8rpx;
+    border-radius: 50%;
+    background: #f2f6fc;
+    color: #7d8ca3;
+    font-size: 16rpx;
+    line-height: 1;
   }
 
   &__select--open {
-    border-color: #0b4f9e;
+    background: #f2f7ff;
+  }
+
+  &__select--open &__select-value {
+    color: #0b4f9e;
+  }
+
+  &__select--open &__select-arrow {
+    background: #0b4f9e;
+    color: #ffffff;
   }
 
   &__dropdown {
     position: absolute;
-    top: calc(100% + 8rpx);
+    top: calc(100% + 10rpx);
     right: 0;
     left: 0;
     z-index: 101;
     max-height: 420rpx;
-    padding: 8rpx 0;
+    padding: 10rpx;
     overflow-y: auto;
-    border: 1rpx solid #d7e1ef;
-    border-radius: 12rpx;
+    border: none;
+    border-radius: 20rpx;
     background: #ffffff;
-    box-shadow: 0 12rpx 32rpx rgba(17, 48, 92, 0.16);
+    box-shadow: 0 18rpx 44rpx rgba(17, 48, 92, 0.16);
     box-sizing: border-box;
   }
 
@@ -129,21 +173,26 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 64rpx;
-    padding: 0 20rpx;
-    color: #172033;
-    font-size: 26rpx;
+    min-height: 68rpx;
+    padding: 0 18rpx;
+    border-radius: 12rpx;
+    color: #3b4a60;
+    font-size: 25rpx;
+  }
+
+  &__dropdown-item + &__dropdown-item {
+    margin-top: 4rpx;
   }
 
   &__dropdown-item--active {
-    background: #f4f7fb;
+    background: #eef5ff;
     color: #0b4f9e;
     font-weight: 600;
   }
 
   &__dropdown-check {
     color: #0b4f9e;
-    font-size: 24rpx;
+    font-size: 22rpx;
   }
 
   &__scroll {

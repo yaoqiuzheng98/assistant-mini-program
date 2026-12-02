@@ -31,11 +31,20 @@
     animation: filter-panel-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
+  &__handle {
+    flex-shrink: 0;
+    width: 64rpx;
+    height: 8rpx;
+    margin: 14rpx auto 0;
+    border-radius: 4rpx;
+    background: #e3eaf4;
+  }
+
   &__head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    padding: 32rpx 0 20rpx;
+    padding: 24rpx 0 18rpx;
   }
 
   &__title {
@@ -48,7 +57,7 @@
     display: block;
     margin-top: 6rpx;
     color: #8a94a6;
-    font-size: 24rpx;
+    font-size: 22rpx;
   }
 
   &__close {
@@ -57,8 +66,10 @@
     justify-content: center;
     width: 56rpx;
     height: 56rpx;
-    color: #8a94a6;
-    font-size: 44rpx;
+    border-radius: 50%;
+    background: #f4f7fb;
+    color: #7d8ca3;
+    font-size: 36rpx;
     line-height: 1;
   }
 
@@ -90,21 +101,21 @@
     align-items: center;
     justify-content: center;
     min-width: 104rpx;
-    height: 60rpx;
-    padding: 0 20rpx;
-    border: 1rpx solid #d7e1ef;
-    border-radius: 30rpx;
-    background: #ffffff;
+    height: 64rpx;
+    padding: 0 24rpx;
+    border: none;
+    border-radius: 999rpx;
+    background: #f4f7fb;
     color: #5b6b82;
     font-size: 24rpx;
     box-sizing: border-box;
   }
 
   &__chip--active {
-    border-color: #0b4f9e;
-    background: #eef5ff;
-    color: #0b4f9e;
+    background: #0b4f9e;
+    color: #ffffff;
     font-weight: 600;
+    box-shadow: 0 6rpx 14rpx rgba(11, 79, 158, 0.2);
   }
 
   &__switch-row {
@@ -113,8 +124,9 @@
     justify-content: space-between;
     margin-top: 32rpx;
     padding: 24rpx;
-    border-radius: 16rpx;
-    background: #f8fafd;
+    border: 1rpx solid #edf1f7;
+    border-radius: 18rpx;
+    background: #f9fbfe;
   }
 
   &__switch-text {
@@ -163,5 +175,6 @@
     flex: 1.6;
     background: #0b4f9e;
     color: #ffffff;
+    box-shadow: 0 8rpx 18rpx rgba(11, 79, 158, 0.2);
   }
 }

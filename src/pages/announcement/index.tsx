@@ -365,6 +365,8 @@ export default function Announcement() {
         <View className='announcement__filter-item'>
           <View
             className={`announcement__select${openFilter === 'status' ? ' announcement__select--open' : ''}`}
+            hoverClass='announcement__select--pressed'
+            hoverStayTime={60}
             onClick={() => toggleFilter('status')}
           >
             <Text className='announcement__select-label'>状态</Text>
@@ -396,6 +398,8 @@ export default function Announcement() {
         <View className='announcement__filter-item'>
           <View
             className={`announcement__select${openFilter === 'source' ? ' announcement__select--open' : ''}`}
+            hoverClass='announcement__select--pressed'
+            hoverStayTime={60}
             onClick={() => toggleFilter('source')}
           >
             <Text className='announcement__select-label'>来源</Text>
@@ -426,6 +430,8 @@ export default function Announcement() {
 
         <View
           className={`announcement__filter-more${moreFilterCount > 0 ? ' announcement__filter-more--active' : ''}`}
+          hoverClass='announcement__filter-more--pressed'
+          hoverStayTime={60}
           onClick={() => {
             setOpenFilter(null)
             setFilterOpen(true)
