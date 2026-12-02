@@ -28,6 +28,8 @@ export interface Meta {
   categories: string[]
   audiences: string[]
   city_tiers: string[]
+  content_formats: string[]
+  regions: string[]
 }
 
 export interface Account {
@@ -114,6 +116,7 @@ export interface Announcement {
   product?: string
   category?: string
   audience?: string
+  city?: string
   city_tier?: string
   fans_min: number
   fans_max: number

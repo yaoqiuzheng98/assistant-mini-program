@@ -104,6 +104,7 @@ export default function AnnouncementDetail() {
     ? [
         { label: '赛道', value: item.category || '' },
         { label: '受众', value: item.audience || '' },
+        { label: '地区', value: item.city || '' },
         { label: '城市等级', value: item.city_tier || '' },
         { label: '粉丝要求', value: fansRange(item.fans_min, item.fans_max) },
         { label: '内容形式', value: item.content_format || '' },

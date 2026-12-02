@@ -35,16 +35,24 @@ export function fansRange(min: number, max: number): string {
 }
 
 export function isUnlimited(value?: string): boolean {
-  return !value || value.includes('不限')
+  return (
+    !value ||
+    value.includes('不限') ||
+    value.includes('泛人群') ||
+    value.includes('大众') ||
+    value.includes('全人群')
+  )
 }
 
-/** 通告门槛摘要，例如：受众 女性向 · 城市 一线城市 · 粉丝 1w-5w。 */
+/** 通告门槛摘要，例如：受众 女性向 · 地区 上海 · 粉丝 1w-5w。 */
 export function announcementThresholdText(announcement: Announcement): string {
   const parts: string[] = []
   if (!isUnlimited(announcement.audience)) {
     parts.push(`受众 ${announcement.audience}`)
   }
-  if (!isUnlimited(announcement.city_tier)) {
+  if (!isUnlimited(announcement.city)) {
+    parts.push(`地区 ${announcement.city}`)
+  } else if (!isUnlimited(announcement.city_tier)) {
     parts.push(`城市 ${announcement.city_tier}`)
   }
   const fans = fansRange(announcement.fans_min, announcement.fans_max)
