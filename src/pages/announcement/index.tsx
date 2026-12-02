@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Picker, ScrollView, Text, View } from '@tarojs/components'
+import { ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, usePullDownRefresh } from '@tarojs/taro'
 
 import H5TabBar from '../../components/H5TabBar'
@@ -55,6 +55,7 @@ export default function Announcement() {
   const statusRef = useRef<StatusFilter>('unregistered')
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('public')
   const sourceRef = useRef<SourceFilter>('public')
+  const [openFilter, setOpenFilter] = useState<'status' | 'source' | null>(null)
 
   const [items, setItems] = useState<Announcement[]>([])
   const [total, setTotal] = useState(0)
@@ -125,6 +126,7 @@ export default function Announcement() {
   })
 
   useDidHide(() => {
+    setOpenFilter(null)
     setAccountOpen(false)
     setAnnouncementOpen(false)
   })
@@ -134,24 +136,28 @@ export default function Announcement() {
     Taro.stopPullDownRefresh()
   })
 
-  const selectStatus = useCallback(
-    (index: number) => {
-      const next = STATUS_FILTERS[index]
-      if (!next || next.value === statusRef.current) return
-      statusRef.current = next.value
-      setStatusFilter(next.value)
-      void load(next.value, sourceRef.current)
+  const toggleFilter = useCallback((name: 'status' | 'source') => {
+    setOpenFilter((current) => (current === name ? null : name))
+  }, [])
+
+  const chooseStatus = useCallback(
+    (value: StatusFilter) => {
+      setOpenFilter(null)
+      if (value === statusRef.current) return
+      statusRef.current = value
+      setStatusFilter(value)
+      void load(value, sourceRef.current)
     },
     [load]
   )
 
-  const selectSource = useCallback(
-    (index: number) => {
-      const next = SOURCE_FILTERS[index]
-      if (!next || next.value === sourceRef.current) return
-      sourceRef.current = next.value
-      setSourceFilter(next.value)
-      void load(statusRef.current, next.value)
+  const chooseSource = useCallback(
+    (value: SourceFilter) => {
+      setOpenFilter(null)
+      if (value === sourceRef.current) return
+      sourceRef.current = value
+      setSourceFilter(value)
+      void load(statusRef.current, value)
     },
     [load]
   )
@@ -210,10 +216,8 @@ export default function Announcement() {
     void load('unregistered', 'private')
   }, [load])
 
-  const statusIndex = STATUS_FILTERS.findIndex((item) => item.value === statusFilter)
-  const sourceIndex = SOURCE_FILTERS.findIndex((item) => item.value === sourceFilter)
-  const statusLabel = STATUS_FILTERS[statusIndex]?.label || ''
-  const sourceLabel = SOURCE_FILTERS[sourceIndex]?.label || ''
+  const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
+  const sourceLabel = SOURCE_FILTERS.find((item) => item.value === sourceFilter)?.label || ''
   const emptyTitle =
     statusFilter === 'unregistered'
       ? sourceFilter === 'public'
@@ -229,35 +233,75 @@ export default function Announcement() {
     <View className='page announcement'>
       <PageHeader title='通告池' center={`共${total}条`} />
 
+      {openFilter ? (
+        <View
+          className='announcement__filter-overlay'
+          catchMove
+          onClick={() => setOpenFilter(null)}
+        />
+      ) : null}
+
       <View className='announcement__filter'>
         <View className='announcement__filter-item'>
-          <Picker
-            mode='selector'
-            range={STATUS_FILTERS.map((item) => item.label)}
-            value={statusIndex}
-            onChange={(e) => selectStatus(Number(e.detail.value))}
+          <View
+            className={`announcement__select${openFilter === 'status' ? ' announcement__select--open' : ''}`}
+            onClick={() => toggleFilter('status')}
           >
-            <View className='announcement__select'>
-              <Text className='announcement__select-label'>状态</Text>
-              <Text className='announcement__select-value'>{statusLabel}</Text>
-              <Text className='announcement__select-arrow'>▾</Text>
+            <Text className='announcement__select-label'>状态</Text>
+            <Text className='announcement__select-value'>{statusLabel}</Text>
+            <Text className='announcement__select-arrow'>
+              {openFilter === 'status' ? '▴' : '▾'}
+            </Text>
+          </View>
+          {openFilter === 'status' ? (
+            <View className='announcement__dropdown'>
+              {STATUS_FILTERS.map((option) => (
+                <View
+                  className={`announcement__dropdown-item${
+                    option.value === statusFilter ? ' announcement__dropdown-item--active' : ''
+                  }`}
+                  key={option.value}
+                  onClick={() => chooseStatus(option.value)}
+                >
+                  <Text>{option.label}</Text>
+                  {option.value === statusFilter ? (
+                    <Text className='announcement__dropdown-check'>✓</Text>
+                  ) : null}
+                </View>
+              ))}
             </View>
-          </Picker>
+          ) : null}
         </View>
 
         <View className='announcement__filter-item'>
-          <Picker
-            mode='selector'
-            range={SOURCE_FILTERS.map((item) => item.label)}
-            value={sourceIndex}
-            onChange={(e) => selectSource(Number(e.detail.value))}
+          <View
+            className={`announcement__select${openFilter === 'source' ? ' announcement__select--open' : ''}`}
+            onClick={() => toggleFilter('source')}
           >
-            <View className='announcement__select'>
-              <Text className='announcement__select-label'>来源</Text>
-              <Text className='announcement__select-value'>{sourceLabel}</Text>
-              <Text className='announcement__select-arrow'>▾</Text>
+            <Text className='announcement__select-label'>来源</Text>
+            <Text className='announcement__select-value'>{sourceLabel}</Text>
+            <Text className='announcement__select-arrow'>
+              {openFilter === 'source' ? '▴' : '▾'}
+            </Text>
+          </View>
+          {openFilter === 'source' ? (
+            <View className='announcement__dropdown'>
+              {SOURCE_FILTERS.map((option) => (
+                <View
+                  className={`announcement__dropdown-item${
+                    option.value === sourceFilter ? ' announcement__dropdown-item--active' : ''
+                  }`}
+                  key={option.value}
+                  onClick={() => chooseSource(option.value)}
+                >
+                  <Text>{option.label}</Text>
+                  {option.value === sourceFilter ? (
+                    <Text className='announcement__dropdown-check'>✓</Text>
+                  ) : null}
+                </View>
+              ))}
             </View>
-          </Picker>
+          ) : null}
         </View>
       </View>
 

@@ -6,6 +6,8 @@
   overflow: hidden;
 
   &__filter {
+    position: relative;
+    z-index: 100;
     display: flex;
     flex-shrink: 0;
     gap: 12rpx;
@@ -14,8 +16,19 @@
   }
 
   &__filter-item {
+    position: relative;
     flex: 1;
     min-width: 0;
+  }
+
+  &__filter-overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 90;
+    background: transparent;
   }
 
   &__select {
@@ -53,6 +66,47 @@
     margin-left: 8rpx;
     color: #8a94a6;
     font-size: 20rpx;
+  }
+
+  &__select--open {
+    border-color: #0b4f9e;
+  }
+
+  &__dropdown {
+    position: absolute;
+    top: calc(100% + 8rpx);
+    right: 0;
+    left: 0;
+    z-index: 101;
+    max-height: 420rpx;
+    padding: 8rpx 0;
+    overflow-y: auto;
+    border: 1rpx solid #d7e1ef;
+    border-radius: 12rpx;
+    background: #ffffff;
+    box-shadow: 0 12rpx 32rpx rgba(17, 48, 92, 0.16);
+    box-sizing: border-box;
+  }
+
+  &__dropdown-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 64rpx;
+    padding: 0 20rpx;
+    color: #172033;
+    font-size: 26rpx;
+  }
+
+  &__dropdown-item--active {
+    background: #f4f7fb;
+    color: #0b4f9e;
+    font-weight: 600;
+  }
+
+  &__dropdown-check {
+    color: #0b4f9e;
+    font-size: 24rpx;
   }
 
   &__scroll {
