@@ -130,14 +130,20 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 40rpx;
-    height: 40rpx;
+    width: 48rpx;
+    height: 48rpx;
     margin-left: 8rpx;
     border-radius: 50%;
     background: #eef3fa;
-    color: #5b6b82;
-    font-size: 24rpx;
-    line-height: 1;
+  }
+
+  &__select-chevron {
+    width: 18rpx;
+    height: 18rpx;
+    border-right: 4rpx solid #5b6b82;
+    border-bottom: 4rpx solid #5b6b82;
+    transform: rotate(45deg);
+    transition: transform 0.18s ease;
   }
 
   &__select--open {
@@ -150,7 +156,11 @@
 
   &__select--open &__select-arrow {
     background: #0b4f9e;
-    color: #ffffff;
+  }
+
+  &__select--open &__select-chevron {
+    border-color: #ffffff;
+    transform: rotate(225deg);
   }
 
   &__dropdown {

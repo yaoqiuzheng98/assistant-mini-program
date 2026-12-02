@@ -408,9 +408,9 @@ export default function Announcement() {
           >
             <Text className='announcement__select-label'>状态</Text>
             <Text className='announcement__select-value'>{statusLabel}</Text>
-            <Text className='announcement__select-arrow'>
-              {openFilter === 'status' ? '▴' : '▾'}
-            </Text>
+            <View className='announcement__select-arrow'>
+              <View className='announcement__select-chevron' />
+            </View>
           </View>
           {openFilter === 'status' ? (
             <View className='announcement__dropdown'>
@@ -441,9 +441,9 @@ export default function Announcement() {
           >
             <Text className='announcement__select-label'>来源</Text>
             <Text className='announcement__select-value'>{sourceLabel}</Text>
-            <Text className='announcement__select-arrow'>
-              {openFilter === 'source' ? '▴' : '▾'}
-            </Text>
+            <View className='announcement__select-arrow'>
+              <View className='announcement__select-chevron' />
+            </View>
           </View>
           {openFilter === 'source' ? (
             <View className='announcement__dropdown'>
