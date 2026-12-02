@@ -1,4 +1,94 @@
+import Taro from '@tarojs/taro'
+
 import type { Announcement, AnnouncementStatus } from './api'
+
+export type AnnouncementStatusFilter = AnnouncementStatus | 'all'
+export type AnnouncementSourceFilter = 'public' | 'private'
+export type AnnouncementSort = 'default' | 'budget_desc'
+
+/** 「更多筛选」弹窗里的条件。 */
+export interface AnnouncementMoreFilters {
+  region: string
+  contentFormat: string
+  sort: AnnouncementSort
+  matchable: boolean
+}
+
+/** 通告池完整筛选状态，会持久化到本地。 */
+export interface AnnouncementFilterState extends AnnouncementMoreFilters {
+  status: AnnouncementStatusFilter
+  source: AnnouncementSourceFilter
+}
+
+export const DEFAULT_ANNOUNCEMENT_FILTERS: AnnouncementFilterState = {
+  status: 'unregistered',
+  source: 'public',
+  region: '',
+  contentFormat: '',
+  sort: 'budget_desc',
+  matchable: true
+}
+
+const ANNOUNCEMENT_FILTERS_KEY = 'xhs_announcement_filters_v1'
+const STATUS_VALUES: AnnouncementStatusFilter[] = [
+  'unregistered',
+  'registered',
+  'completed',
+  'removed',
+  'all'
+]
+const SOURCE_VALUES: AnnouncementSourceFilter[] = ['public', 'private']
+const SORT_VALUES: AnnouncementSort[] = ['default', 'budget_desc']
+
+function hasValue<T extends string>(values: T[], value: unknown): value is T {
+  return typeof value === 'string' && (values as string[]).includes(value)
+}
+
+/** 读取上次保存的筛选项；数据不合法时回退到默认值。 */
+export function loadAnnouncementFilters(): AnnouncementFilterState {
+  try {
+    let stored: unknown = Taro.getStorageSync(ANNOUNCEMENT_FILTERS_KEY)
+    if (typeof stored === 'string' && stored) {
+      try {
+        stored = JSON.parse(stored) as unknown
+      } catch {
+        return DEFAULT_ANNOUNCEMENT_FILTERS
+      }
+    }
+    if (!stored || typeof stored !== 'object') {
+      return DEFAULT_ANNOUNCEMENT_FILTERS
+    }
+    const value = stored as Record<string, unknown>
+    return {
+      status: hasValue(STATUS_VALUES, value.status)
+        ? value.status
+        : DEFAULT_ANNOUNCEMENT_FILTERS.status,
+      source: hasValue(SOURCE_VALUES, value.source)
+        ? value.source
+        : DEFAULT_ANNOUNCEMENT_FILTERS.source,
+      region: typeof value.region === 'string' ? value.region : '',
+      contentFormat: typeof value.contentFormat === 'string' ? value.contentFormat : '',
+      sort: hasValue(SORT_VALUES, value.sort)
+        ? value.sort
+        : DEFAULT_ANNOUNCEMENT_FILTERS.sort,
+      matchable:
+        typeof value.matchable === 'boolean'
+          ? value.matchable
+          : DEFAULT_ANNOUNCEMENT_FILTERS.matchable
+    }
+  } catch {
+    return DEFAULT_ANNOUNCEMENT_FILTERS
+  }
+}
+
+/** 保存当前筛选项，下次打开小程序时恢复。 */
+export function saveAnnouncementFilters(filters: AnnouncementFilterState): void {
+  try {
+    Taro.setStorageSync(ANNOUNCEMENT_FILTERS_KEY, filters)
+  } catch {
+    // 本地存储不可用时不影响筛选。
+  }
+}
 
 export const ANNOUNCEMENT_STATUS_LABELS: Record<AnnouncementStatus, string> = {
   unregistered: '未报名',

@@ -1,24 +1,19 @@
 import { useEffect, useState } from 'react'
-import { ScrollView, Switch, Text, View } from '@tarojs/components'
+import { Input, ScrollView, Switch, Text, View } from '@tarojs/components'
 
+import type { AnnouncementMoreFilters, AnnouncementSort } from '../../utils/announcement'
 import './index.scss'
-
-export type AnnouncementSort = 'default' | 'budget_desc'
-
-export interface AnnouncementFilterValue {
-  contentFormat: string
-  sort: AnnouncementSort
-  matchable: boolean
-}
 
 type Props = {
   open: boolean
+  region: string
   contentFormat: string
   sort: AnnouncementSort
   matchable: boolean
+  regions: string[]
   contentFormats: string[]
   onClose: () => void
-  onApply: (value: AnnouncementFilterValue) => void
+  onApply: (value: AnnouncementMoreFilters) => void
 }
 
 const SORT_OPTIONS: Array<{ value: AnnouncementSort; label: string }> = [
@@ -26,7 +21,8 @@ const SORT_OPTIONS: Array<{ value: AnnouncementSort; label: string }> = [
   { value: 'budget_desc', label: '预算降序' }
 ]
 
-const DEFAULT_FILTERS: AnnouncementFilterValue = {
+const DEFAULT_FILTERS: AnnouncementMoreFilters = {
+  region: '',
   contentFormat: '',
   sort: 'budget_desc',
   matchable: true
@@ -34,23 +30,49 @@ const DEFAULT_FILTERS: AnnouncementFilterValue = {
 
 export default function AnnouncementFilterModal({
   open,
+  region,
   contentFormat,
   sort,
   matchable,
+  regions,
   contentFormats,
   onClose,
   onApply
 }: Props) {
-  const [draft, setDraft] = useState<AnnouncementFilterValue>({ contentFormat, sort, matchable })
+  const [draft, setDraft] = useState<AnnouncementMoreFilters>({
+    region,
+    contentFormat,
+    sort,
+    matchable
+  })
+  const [regionOpen, setRegionOpen] = useState(false)
+  const [regionKeyword, setRegionKeyword] = useState('')
 
   useEffect(() => {
     if (!open) return
-    setDraft({ contentFormat, sort, matchable })
-  }, [open, contentFormat, sort, matchable])
+    setDraft({ region, contentFormat, sort, matchable })
+  }, [open, region, contentFormat, sort, matchable])
 
   if (!open) return null
 
   const formats = contentFormats.filter((name) => name !== '全部')
+  const regionNames = regions.filter((name) => name && name !== '全部' && name !== '全国')
+  const keyword = regionKeyword.trim()
+  const visibleRegions = keyword
+    ? regionNames.filter((name) => name.includes(keyword))
+    : regionNames
+
+  function selectRegion(value: string) {
+    setDraft((current) => ({ ...current, region: value }))
+    setRegionOpen(false)
+    setRegionKeyword('')
+  }
+
+  function resetDraft() {
+    setDraft(DEFAULT_FILTERS)
+    setRegionOpen(false)
+    setRegionKeyword('')
+  }
 
   return (
     <View className='filter-modal' catchMove onClick={onClose}>
@@ -60,7 +82,7 @@ export default function AnnouncementFilterModal({
         <View className='filter-modal__head'>
           <View>
             <Text className='filter-modal__title'>更多筛选</Text>
-            <Text className='filter-modal__subtitle'>内容形式、排序和账号匹配</Text>
+            <Text className='filter-modal__subtitle'>地区、内容形式、排序和账号匹配</Text>
           </View>
           <View className='filter-modal__close' onClick={onClose}>
             ×
@@ -68,6 +90,62 @@ export default function AnnouncementFilterModal({
         </View>
 
         <ScrollView scrollY className='filter-modal__body'>
+          <Text className='filter-modal__label'>地区</Text>
+          <View className='filter-modal__region'>
+            <View
+              className={`filter-modal__region-select${
+                regionOpen ? ' filter-modal__region-select--open' : ''
+              }`}
+              onClick={() => setRegionOpen((current) => !current)}
+            >
+              <Text
+                className={`filter-modal__region-value${
+                  draft.region ? ' filter-modal__region-value--active' : ''
+                }`}
+              >
+                {draft.region || '全部地区'}
+              </Text>
+              <Text className='filter-modal__region-arrow'>{regionOpen ? '▴' : '▾'}</Text>
+            </View>
+
+            {regionOpen ? (
+              <View className='filter-modal__region-panel'>
+                <Input
+                  className='filter-modal__region-search'
+                  value={regionKeyword}
+                  placeholder='搜索地区'
+                  onInput={(event) => setRegionKeyword(event.detail.value)}
+                />
+                <ScrollView scrollY className='filter-modal__region-list'>
+                  <View className='filter-modal__chips'>
+                    <View
+                      className={`filter-modal__chip${
+                        draft.region === '' ? ' filter-modal__chip--active' : ''
+                      }`}
+                      onClick={() => selectRegion('')}
+                    >
+                      全部地区
+                    </View>
+                    {visibleRegions.map((name) => (
+                      <View
+                        className={`filter-modal__chip${
+                          draft.region === name ? ' filter-modal__chip--active' : ''
+                        }`}
+                        key={name}
+                        onClick={() => selectRegion(name)}
+                      >
+                        {name}
+                      </View>
+                    ))}
+                  </View>
+                  {visibleRegions.length === 0 ? (
+                    <Text className='filter-modal__region-empty'>没有找到地区</Text>
+                  ) : null}
+                </ScrollView>
+              </View>
+            ) : null}
+          </View>
+
           <Text className='filter-modal__label'>内容形式</Text>
           <View className='filter-modal__chips'>
             <View
@@ -122,10 +200,7 @@ export default function AnnouncementFilterModal({
         </ScrollView>
 
         <View className='filter-modal__footer'>
-          <View
-            className='filter-modal__reset'
-            onClick={() => setDraft(DEFAULT_FILTERS)}
-          >
+          <View className='filter-modal__reset' onClick={resetDraft}>
             重置
           </View>
           <View className='filter-modal__confirm' onClick={() => onApply(draft)}>

@@ -2,10 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, usePullDownRefresh } from '@tarojs/taro'
 
-import AnnouncementFilterModal, {
-  type AnnouncementFilterValue,
-  type AnnouncementSort
-} from '../../components/AnnouncementFilterModal'
+import AnnouncementFilterModal from '../../components/AnnouncementFilterModal'
 import H5TabBar from '../../components/H5TabBar'
 import ImportAccountModal from '../../components/ImportAccountModal'
 import ImportAnnouncementModal from '../../components/ImportAnnouncementModal'
@@ -14,13 +11,20 @@ import type { ImportTarget } from '../../utils/importMenu'
 import { isCurrentPage } from '../../utils/page'
 import { usePageShare } from '../../utils/share'
 import { syncTabBar } from '../../utils/tabbar'
-import { Api, type Announcement, type AnnouncementStatus } from '../../utils/api'
+import { Api, type Announcement } from '../../utils/api'
 import {
   ANNOUNCEMENT_STATUS_LABELS,
   announcementStatusLabel,
   fansRange,
   isUnlimited,
-  normalizeAnnouncementStatus
+  loadAnnouncementFilters,
+  normalizeAnnouncementStatus,
+  saveAnnouncementFilters,
+  type AnnouncementFilterState,
+  type AnnouncementMoreFilters,
+  type AnnouncementSort,
+  type AnnouncementSourceFilter,
+  type AnnouncementStatusFilter
 } from '../../utils/announcement'
 import './index.scss'
 
@@ -36,10 +40,7 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : '请求失败'
 }
 
-type StatusFilter = AnnouncementStatus | 'all'
-type SourceFilter = 'public' | 'private'
-
-const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
+const STATUS_FILTERS: Array<{ value: AnnouncementStatusFilter; label: string }> = [
   { value: 'unregistered', label: ANNOUNCEMENT_STATUS_LABELS.unregistered },
   { value: 'registered', label: ANNOUNCEMENT_STATUS_LABELS.registered },
   { value: 'completed', label: ANNOUNCEMENT_STATUS_LABELS.completed },
@@ -47,7 +48,7 @@ const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'all', label: '全部' }
 ]
 
-const SOURCE_FILTERS: Array<{ value: SourceFilter; label: string }> = [
+const SOURCE_FILTERS: Array<{ value: AnnouncementSourceFilter; label: string }> = [
   { value: 'public', label: '系统通告' },
   { value: 'private', label: '个人导入' }
 ]
@@ -57,17 +58,21 @@ const PAGE_SIZE = 50
 export default function Announcement() {
   usePageShare('小红书通告池')
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('unregistered')
-  const statusRef = useRef<StatusFilter>('unregistered')
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('public')
-  const sourceRef = useRef<SourceFilter>('public')
-  const [sortFilter, setSortFilter] = useState<AnnouncementSort>('budget_desc')
-  const sortRef = useRef<AnnouncementSort>('budget_desc')
+  const [initialFilters] = useState<AnnouncementFilterState>(loadAnnouncementFilters)
+  const [statusFilter, setStatusFilter] = useState<AnnouncementStatusFilter>(initialFilters.status)
+  const statusRef = useRef<AnnouncementStatusFilter>(initialFilters.status)
+  const [sourceFilter, setSourceFilter] = useState<AnnouncementSourceFilter>(initialFilters.source)
+  const sourceRef = useRef<AnnouncementSourceFilter>(initialFilters.source)
+  const [sortFilter, setSortFilter] = useState<AnnouncementSort>(initialFilters.sort)
+  const sortRef = useRef<AnnouncementSort>(initialFilters.sort)
   const [contentFormats, setContentFormats] = useState<string[]>([])
-  const [formatFilter, setFormatFilter] = useState('')
-  const formatRef = useRef('')
-  const [matchable, setMatchable] = useState(true)
-  const matchableRef = useRef(true)
+  const [regions, setRegions] = useState<string[]>([])
+  const [formatFilter, setFormatFilter] = useState(initialFilters.contentFormat)
+  const formatRef = useRef(initialFilters.contentFormat)
+  const [regionFilter, setRegionFilter] = useState(initialFilters.region)
+  const regionRef = useRef(initialFilters.region)
+  const [matchable, setMatchable] = useState(initialFilters.matchable)
+  const matchableRef = useRef(initialFilters.matchable)
   const [openFilter, setOpenFilter] = useState<'status' | 'source' | null>(null)
   const [filterOpen, setFilterOpen] = useState(false)
 
@@ -101,7 +106,8 @@ export default function Announcement() {
       source = sourceRef.current,
       sort = sortRef.current,
       onlyMatchable = matchableRef.current,
-      format = formatRef.current
+      format = formatRef.current,
+      region = regionRef.current
     ) => {
       const seq = ++requestSeq.current
       loadingRef.current = true
@@ -115,6 +121,7 @@ export default function Announcement() {
           status: status === 'all' ? undefined : status,
           visibility: source,
           content_format: format || undefined,
+          region: region || undefined,
           sort: sort === 'default' ? undefined : sort,
           matchable: onlyMatchable ? 1 : undefined,
           page: 1,
@@ -156,6 +163,7 @@ export default function Announcement() {
         status: statusRef.current === 'all' ? undefined : statusRef.current,
         visibility: sourceRef.current,
         content_format: formatRef.current || undefined,
+        region: regionRef.current || undefined,
         sort: sortRef.current === 'default' ? undefined : sortRef.current,
         matchable: matchableRef.current ? 1 : undefined,
         page: nextPage,
@@ -208,6 +216,7 @@ export default function Announcement() {
     Api.meta()
       .then((meta) => {
         if (!active) return
+        setRegions(meta.regions || [])
         setContentFormats((meta.content_formats || []).filter((name) => name !== '全部'))
       })
       .catch(() => {})
@@ -215,6 +224,17 @@ export default function Announcement() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    saveAnnouncementFilters({
+      status: statusFilter,
+      source: sourceFilter,
+      region: regionFilter,
+      contentFormat: formatFilter,
+      sort: sortFilter,
+      matchable
+    })
+  }, [statusFilter, sourceFilter, regionFilter, formatFilter, sortFilter, matchable])
 
   useDidShow(() => {
     syncTabBar(2)
@@ -238,7 +258,7 @@ export default function Announcement() {
   }, [])
 
   const chooseStatus = useCallback(
-    (value: StatusFilter) => {
+    (value: AnnouncementStatusFilter) => {
       setOpenFilter(null)
       if (value === statusRef.current) return
       statusRef.current = value
@@ -249,7 +269,7 @@ export default function Announcement() {
   )
 
   const chooseSource = useCallback(
-    (value: SourceFilter) => {
+    (value: AnnouncementSourceFilter) => {
       setOpenFilter(null)
       if (value === sourceRef.current) return
       sourceRef.current = value
@@ -260,14 +280,17 @@ export default function Announcement() {
   )
 
   const applyMoreFilters = useCallback(
-    (value: AnnouncementFilterValue) => {
+    (value: AnnouncementMoreFilters) => {
       const changed =
+        value.region !== regionRef.current ||
         value.contentFormat !== formatRef.current ||
         value.sort !== sortRef.current ||
         value.matchable !== matchableRef.current
+      regionRef.current = value.region
       formatRef.current = value.contentFormat
       sortRef.current = value.sort
       matchableRef.current = value.matchable
+      setRegionFilter(value.region)
       setFormatFilter(value.contentFormat)
       setSortFilter(value.sort)
       setMatchable(value.matchable)
@@ -334,20 +357,25 @@ export default function Announcement() {
   const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
   const sourceLabel = SOURCE_FILTERS.find((item) => item.value === sourceFilter)?.label || ''
   const moreFilterCount =
-    (formatFilter ? 1 : 0) + (sortFilter !== 'budget_desc' ? 1 : 0) + (matchable ? 0 : 1)
+    (regionFilter ? 1 : 0) +
+    (formatFilter ? 1 : 0) +
+    (sortFilter !== 'budget_desc' ? 1 : 0) +
+    (matchable ? 0 : 1)
   const emptyTitle = matchable
     ? '当前筛选下没有可报名账号的通告'
-    : formatFilter
-      ? `没有内容形式为「${formatFilter}」的通告`
-      : statusFilter === 'unregistered'
-        ? sourceFilter === 'public'
-          ? '还没有未报名的系统通告'
-          : '还没有未报名的个人通告'
-        : statusFilter === 'all'
+    : regionFilter
+      ? `没有${regionFilter}地区的通告`
+      : formatFilter
+        ? `没有内容形式为「${formatFilter}」的通告`
+        : statusFilter === 'unregistered'
           ? sourceFilter === 'public'
-            ? '还没有系统通告'
-            : '还没有个人导入的通告'
-          : `没有${statusLabel}的通告`
+            ? '还没有未报名的系统通告'
+            : '还没有未报名的个人通告'
+          : statusFilter === 'all'
+            ? sourceFilter === 'public'
+              ? '还没有系统通告'
+              : '还没有个人导入的通告'
+            : `没有${statusLabel}的通告`
 
   return (
     <View className='page announcement'>
@@ -445,7 +473,7 @@ export default function Announcement() {
       </View>
 
       <ScrollView
-        key={`${statusFilter}-${sourceFilter}-${formatFilter || 'all'}-${sortFilter}-${matchable ? 'matchable' : 'all'}`}
+        key={`${statusFilter}-${sourceFilter}-${regionFilter || 'all'}-${formatFilter || 'all'}-${sortFilter}-${matchable ? 'matchable' : 'all'}`}
         scrollY
         className='announcement__scroll'
         refresherEnabled
@@ -601,9 +629,11 @@ export default function Announcement() {
       {filterOpen ? (
         <AnnouncementFilterModal
           open
+          region={regionFilter}
           contentFormat={formatFilter}
           sort={sortFilter}
           matchable={matchable}
+          regions={regions}
           contentFormats={contentFormats}
           onClose={() => setFilterOpen(false)}
           onApply={applyMoreFilters}
