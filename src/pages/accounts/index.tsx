@@ -320,7 +320,7 @@ export default function Accounts() {
                 <View className='account-card__actions'>
                   <View
                     className={`account-card__delete${
-                      job?.status === 'running' || deletingId === account.id
+                      job?.status === 'running' || deletingId !== ''
                         ? ' account-card__delete--disabled'
                         : ''
                     }`}
