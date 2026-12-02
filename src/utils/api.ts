@@ -360,6 +360,7 @@ export interface AnnouncementQuery {
   keyword?: string
   status?: string
   visibility?: 'public' | 'private'
+  sort?: 'default' | 'budget_desc'
   page?: number
   page_size?: number
 }

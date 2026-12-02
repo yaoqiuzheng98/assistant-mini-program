@@ -34,6 +34,7 @@ function errorMessage(err: unknown): string {
 
 type StatusFilter = AnnouncementStatus | 'all'
 type SourceFilter = 'public' | 'private'
+type SortFilter = 'default' | 'budget_desc'
 
 const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'unregistered', label: ANNOUNCEMENT_STATUS_LABELS.unregistered },
@@ -48,6 +49,11 @@ const SOURCE_FILTERS: Array<{ value: SourceFilter; label: string }> = [
   { value: 'private', label: '个人导入' }
 ]
 
+const SORT_FILTERS: Array<{ value: SortFilter; label: string }> = [
+  { value: 'default', label: '默认排序' },
+  { value: 'budget_desc', label: '预算降序' }
+]
+
 const PAGE_SIZE = 50
 
 export default function Announcement() {
@@ -57,7 +63,9 @@ export default function Announcement() {
   const statusRef = useRef<StatusFilter>('unregistered')
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('public')
   const sourceRef = useRef<SourceFilter>('public')
-  const [openFilter, setOpenFilter] = useState<'status' | 'source' | null>(null)
+  const [sortFilter, setSortFilter] = useState<SortFilter>('default')
+  const sortRef = useRef<SortFilter>('default')
+  const [openFilter, setOpenFilter] = useState<'status' | 'source' | 'sort' | null>(null)
 
   const [items, setItems] = useState<Announcement[]>([])
   const [total, setTotal] = useState(0)
@@ -84,7 +92,7 @@ export default function Announcement() {
   }, [])
 
   const loadFirst = useCallback(
-    async (status = statusRef.current, source = sourceRef.current) => {
+    async (status = statusRef.current, source = sourceRef.current, sort = sortRef.current) => {
       const seq = ++requestSeq.current
       loadingRef.current = true
       setLoading(true)
@@ -96,6 +104,7 @@ export default function Announcement() {
         const data = await Api.listAnnouncements({
           status: status === 'all' ? undefined : status,
           visibility: source,
+          sort: sort === 'default' ? undefined : sort,
           page: 1,
           page_size: PAGE_SIZE
         })
@@ -134,6 +143,7 @@ export default function Announcement() {
       const data = await Api.listAnnouncements({
         status: statusRef.current === 'all' ? undefined : statusRef.current,
         visibility: sourceRef.current,
+        sort: sortRef.current === 'default' ? undefined : sortRef.current,
         page: nextPage,
         page_size: PAGE_SIZE
       })
@@ -195,7 +205,7 @@ export default function Announcement() {
     Taro.stopPullDownRefresh()
   })
 
-  const toggleFilter = useCallback((name: 'status' | 'source') => {
+  const toggleFilter = useCallback((name: 'status' | 'source' | 'sort') => {
     setOpenFilter((current) => (current === name ? null : name))
   }, [])
 
@@ -205,7 +215,7 @@ export default function Announcement() {
       if (value === statusRef.current) return
       statusRef.current = value
       setStatusFilter(value)
-      void loadFirst(value, sourceRef.current)
+      void loadFirst(value, sourceRef.current, sortRef.current)
     },
     [loadFirst]
   )
@@ -216,7 +226,18 @@ export default function Announcement() {
       if (value === sourceRef.current) return
       sourceRef.current = value
       setSourceFilter(value)
-      void loadFirst(statusRef.current, value)
+      void loadFirst(statusRef.current, value, sortRef.current)
+    },
+    [loadFirst]
+  )
+
+  const chooseSort = useCallback(
+    (value: SortFilter) => {
+      setOpenFilter(null)
+      if (value === sortRef.current) return
+      sortRef.current = value
+      setSortFilter(value)
+      void loadFirst(statusRef.current, sourceRef.current, value)
     },
     [loadFirst]
   )
@@ -272,11 +293,12 @@ export default function Announcement() {
     setStatusFilter('unregistered')
     sourceRef.current = 'private'
     setSourceFilter('private')
-    void loadFirst('unregistered', 'private')
+    void loadFirst('unregistered', 'private', sortRef.current)
   }, [loadFirst])
 
   const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
   const sourceLabel = SOURCE_FILTERS.find((item) => item.value === sourceFilter)?.label || ''
+  const sortLabel = SORT_FILTERS.find((item) => item.value === sortFilter)?.label || ''
   const emptyTitle =
     statusFilter === 'unregistered'
       ? sourceFilter === 'public'
@@ -362,10 +384,41 @@ export default function Announcement() {
             </View>
           ) : null}
         </View>
+
+        <View className='announcement__filter-item'>
+          <View
+            className={`announcement__select${openFilter === 'sort' ? ' announcement__select--open' : ''}`}
+            onClick={() => toggleFilter('sort')}
+          >
+            <Text className='announcement__select-label'>排序</Text>
+            <Text className='announcement__select-value'>{sortLabel}</Text>
+            <Text className='announcement__select-arrow'>
+              {openFilter === 'sort' ? '▴' : '▾'}
+            </Text>
+          </View>
+          {openFilter === 'sort' ? (
+            <View className='announcement__dropdown'>
+              {SORT_FILTERS.map((option) => (
+                <View
+                  className={`announcement__dropdown-item${
+                    option.value === sortFilter ? ' announcement__dropdown-item--active' : ''
+                  }`}
+                  key={option.value}
+                  onClick={() => chooseSort(option.value)}
+                >
+                  <Text>{option.label}</Text>
+                  {option.value === sortFilter ? (
+                    <Text className='announcement__dropdown-check'>✓</Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
       </View>
 
       <ScrollView
-        key={`${statusFilter}-${sourceFilter}`}
+        key={`${statusFilter}-${sourceFilter}-${sortFilter}`}
         scrollY
         className='announcement__scroll'
         refresherEnabled
