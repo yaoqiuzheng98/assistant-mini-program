@@ -48,6 +48,8 @@ const SOURCE_FILTERS: Array<{ value: SourceFilter; label: string }> = [
   { value: 'private', label: '个人导入' }
 ]
 
+const PAGE_SIZE = 50
+
 export default function Announcement() {
   usePageShare('小红书通告池')
 
@@ -61,49 +63,106 @@ export default function Announcement() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [moreError, setMoreError] = useState('')
+  const [hasMore, setHasMore] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const refreshingRef = useRef(false)
+  const loadingRef = useRef(false)
+  const loadingMoreRef = useRef(false)
+  const hasMoreRef = useRef(false)
+  const pageRef = useRef(0)
   const requestSeq = useRef(0)
   const completingRef = useRef(false)
 
   const [accountOpen, setAccountOpen] = useState(false)
   const [announcementOpen, setAnnouncementOpen] = useState(false)
 
-  const load = useCallback(
+  const setHasMoreValue = useCallback((value: boolean) => {
+    hasMoreRef.current = value
+    setHasMore(value)
+  }, [])
+
+  const loadFirst = useCallback(
     async (status = statusRef.current, source = sourceRef.current) => {
       const seq = ++requestSeq.current
+      loadingRef.current = true
       setLoading(true)
       setError('')
+      setMoreError('')
+      setLoadingMore(false)
+      loadingMoreRef.current = false
       try {
         const data = await Api.listAnnouncements({
           status: status === 'all' ? undefined : status,
           visibility: source,
           page: 1,
-          page_size: 50
+          page_size: PAGE_SIZE
         })
         if (seq !== requestSeq.current) return
-        setItems(data.items || [])
-        setTotal(data.total || 0)
+        const nextItems = data.items || []
+        const nextTotal = data.total || 0
+        setItems(nextItems)
+        setTotal(nextTotal)
+        pageRef.current = 1
+        setHasMoreValue(nextItems.length > 0 && nextItems.length < nextTotal)
       } catch (err) {
         if (seq !== requestSeq.current) return
         setItems([])
         setTotal(0)
+        pageRef.current = 0
+        setHasMoreValue(false)
         setError(errorMessage(err))
       } finally {
-        if (seq === requestSeq.current) setLoading(false)
+        if (seq === requestSeq.current) {
+          loadingRef.current = false
+          setLoading(false)
+        }
       }
     },
-    []
+    [setHasMoreValue]
   )
+
+  const loadMore = useCallback(async () => {
+    if (loadingRef.current || loadingMoreRef.current || !hasMoreRef.current) return
+    const seq = requestSeq.current
+    const nextPage = pageRef.current + 1
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    setMoreError('')
+    try {
+      const data = await Api.listAnnouncements({
+        status: statusRef.current === 'all' ? undefined : statusRef.current,
+        visibility: sourceRef.current,
+        page: nextPage,
+        page_size: PAGE_SIZE
+      })
+      if (seq !== requestSeq.current) return
+      const nextItems = data.items || []
+      const nextTotal = data.total || 0
+      setItems((prev) => {
+        const seen = new Set(prev.map((item) => item.id))
+        return [...prev, ...nextItems.filter((item) => !seen.has(item.id))]
+      })
+      setTotal(nextTotal)
+      pageRef.current = nextPage
+      setHasMoreValue(nextItems.length > 0 && nextPage * PAGE_SIZE < nextTotal)
+    } catch (err) {
+      if (seq === requestSeq.current) setMoreError(errorMessage(err))
+    } finally {
+      loadingMoreRef.current = false
+      if (seq === requestSeq.current) setLoadingMore(false)
+    }
+  }, [setHasMoreValue])
 
   const refresh = useCallback(async () => {
     if (refreshingRef.current) return
     refreshingRef.current = true
     setRefreshing(true)
-    await load()
+    await loadFirst()
     refreshingRef.current = false
     setRefreshing(false)
-  }, [load])
+  }, [loadFirst])
 
   useEffect(() => {
     const handler = (target: ImportTarget) => {
@@ -122,7 +181,7 @@ export default function Announcement() {
 
   useDidShow(() => {
     syncTabBar(2)
-    void load()
+    void loadFirst()
   })
 
   useDidHide(() => {
@@ -132,7 +191,7 @@ export default function Announcement() {
   })
 
   usePullDownRefresh(async () => {
-    await load()
+    await loadFirst()
     Taro.stopPullDownRefresh()
   })
 
@@ -146,9 +205,9 @@ export default function Announcement() {
       if (value === statusRef.current) return
       statusRef.current = value
       setStatusFilter(value)
-      void load(value, sourceRef.current)
+      void loadFirst(value, sourceRef.current)
     },
-    [load]
+    [loadFirst]
   )
 
   const chooseSource = useCallback(
@@ -157,9 +216,9 @@ export default function Announcement() {
       if (value === sourceRef.current) return
       sourceRef.current = value
       setSourceFilter(value)
-      void load(statusRef.current, value)
+      void loadFirst(statusRef.current, value)
     },
-    [load]
+    [loadFirst]
   )
 
   const goDetail = useCallback((id: string) => {
@@ -196,14 +255,14 @@ export default function Announcement() {
       try {
         await Api.completeAnnouncement(id)
         Taro.showToast({ title: '已标记完成', icon: 'success' }).catch(() => {})
-        await load()
+        await loadFirst()
       } catch (err) {
         Taro.showToast({ title: errorMessage(err), icon: 'none' }).catch(() => {})
       } finally {
         completingRef.current = false
       }
     },
-    [load]
+    [loadFirst]
   )
 
   const openImport = useCallback(() => setAnnouncementOpen(true), [])
@@ -213,8 +272,8 @@ export default function Announcement() {
     setStatusFilter('unregistered')
     sourceRef.current = 'private'
     setSourceFilter('private')
-    void load('unregistered', 'private')
-  }, [load])
+    void loadFirst('unregistered', 'private')
+  }, [loadFirst])
 
   const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
   const sourceLabel = SOURCE_FILTERS.find((item) => item.value === sourceFilter)?.label || ''
@@ -306,11 +365,14 @@ export default function Announcement() {
       </View>
 
       <ScrollView
+        key={`${statusFilter}-${sourceFilter}`}
         scrollY
         className='announcement__scroll'
         refresherEnabled
         refresherTriggered={refreshing}
         onRefresherRefresh={refresh}
+        lowerThreshold={120}
+        onScrollToLower={loadMore}
       >
         <View className='announcement__scroll-inner'>
           {loading ? <View className='announcement__state'>正在加载通告…</View> : null}
@@ -318,7 +380,7 @@ export default function Announcement() {
           {!loading && error ? (
             <View className='announcement__state announcement__state--error'>
               <Text>{error}</Text>
-              <View className='announcement__retry' onClick={() => void load()}>
+              <View className='announcement__retry' onClick={() => void loadFirst()}>
                 重新加载
               </View>
             </View>
@@ -433,6 +495,22 @@ export default function Announcement() {
               )
             })}
           </View>
+
+          {!loading && !error && items.length > 0 ? (
+            <View className='announcement__more'>
+              {loadingMore ? (
+                <Text>正在加载更多…</Text>
+              ) : moreError ? (
+                <View className='announcement__more-retry' onClick={() => void loadMore()}>
+                  加载失败，点击重试
+                </View>
+              ) : !hasMore ? (
+                <Text>没有更多了</Text>
+              ) : (
+                <Text>上拉加载更多</Text>
+              )}
+            </View>
+          ) : null}
         </View>
       </ScrollView>
 

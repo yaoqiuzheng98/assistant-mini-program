@@ -123,6 +123,26 @@
     padding-top: 8rpx;
   }
 
+  &__more {
+    padding: 8rpx 32rpx 24rpx;
+    color: #8a94a6;
+    font-size: 22rpx;
+    text-align: center;
+  }
+
+  &__more-retry {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 56rpx;
+    padding: 0 24rpx;
+    border: 1rpx solid #d7e1ef;
+    border-radius: 10rpx;
+    background: #ffffff;
+    color: #0b4f9e;
+    font-size: 22rpx;
+  }
+
   &__state {
     padding: 80rpx 32rpx;
     color: #8a94a6;
