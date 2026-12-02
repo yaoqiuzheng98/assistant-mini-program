@@ -50,7 +50,7 @@ const SOURCE_FILTERS: Array<{ value: SourceFilter; label: string }> = [
 ]
 
 const SORT_FILTERS: Array<{ value: SortFilter; label: string }> = [
-  { value: 'default', label: '默认排序' },
+  { value: 'default', label: '创建时间' },
   { value: 'budget_desc', label: '预算降序' }
 ]
 
@@ -63,8 +63,8 @@ export default function Announcement() {
   const statusRef = useRef<StatusFilter>('unregistered')
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('public')
   const sourceRef = useRef<SourceFilter>('public')
-  const [sortFilter, setSortFilter] = useState<SortFilter>('default')
-  const sortRef = useRef<SortFilter>('default')
+  const [sortFilter, setSortFilter] = useState<SortFilter>('budget_desc')
+  const sortRef = useRef<SortFilter>('budget_desc')
   const [matchable, setMatchable] = useState(true)
   const matchableRef = useRef(true)
   const [openFilter, setOpenFilter] = useState<'status' | 'source' | 'sort' | null>(null)
