@@ -67,23 +67,26 @@
 }
 
 .account-swipe {
-  position: relative;
   margin: 0 32rpx 10rpx;
   overflow: hidden;
   border-radius: 24rpx;
   background: #c0392b;
   box-shadow: 0 8rpx 24rpx rgba(17, 48, 92, 0.04);
 
-  &__action {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1;
+  &__scroller {
+    width: 100%;
+  }
+
+  &__track {
     display: flex;
+    align-items: stretch;
+  }
+
+  &__action {
+    display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 150rpx;
     background: #c0392b;
     color: #ffffff;
     font-size: 26rpx;
@@ -101,16 +104,13 @@
 }
 
 .account-card {
-  position: relative;
-  z-index: 2;
   display: flex;
+  flex-shrink: 0;
   gap: 24rpx;
-  width: 100%;
   padding: 14rpx 28rpx;
   border: 1rpx solid #e8eef7;
   border-radius: 24rpx;
   background: #ffffff;
-  will-change: transform;
 }
 
 .account-card--active {

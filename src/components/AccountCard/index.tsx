@@ -1,6 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { Text, View } from '@tarojs/components'
-import type { ITouchEvent } from '@tarojs/components'
+import { ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 
 import Avatar from '../Avatar'
@@ -9,26 +8,25 @@ import { formatFans } from '../../utils/format'
 import { formatShanghaiDateTime } from '../../utils/datetime'
 
 const DELETE_ACTION_RPX = 150
+const PAGE_SIDE_RPX = 64
 
-function rpxToPx(value: number): number {
+function windowWidthPx(): number {
   try {
     const info = Taro.getWindowInfo()
-    if (info?.windowWidth) return (value * info.windowWidth) / 750
+    if (info?.windowWidth) return info.windowWidth
   } catch {
     // 旧基础库没有 getWindowInfo 时按 375 宽度估算。
   }
-  return value / 2
+  return 375
 }
 
-const DELETE_ACTION_WIDTH = rpxToPx(DELETE_ACTION_RPX)
-
-type SwipeState = {
-  startX: number
-  startY: number
-  baseOffset: number
-  horizontal: boolean
-  vertical: boolean
+function rpxToPx(value: number): number {
+  return (value * windowWidthPx()) / 750
 }
+
+const WINDOW_WIDTH = windowWidthPx()
+const ACTION_WIDTH = rpxToPx(DELETE_ACTION_RPX)
+const CARD_WIDTH = Math.max(0, WINDOW_WIDTH - rpxToPx(PAGE_SIDE_RPX))
 
 type Props = {
   account: Account
@@ -128,95 +126,72 @@ function AccountCard({
   onSync,
   onDelete
 }: Props) {
-  const [offset, setOffset] = useState(open ? -DELETE_ACTION_WIDTH : 0)
-  const [dragging, setDragging] = useState(false)
-  const offsetRef = useRef(open ? -DELETE_ACTION_WIDTH : 0)
-  const swipeRef = useRef<SwipeState | null>(null)
-  const justSwipedRef = useRef(false)
-  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [scrollLeft, setScrollLeft] = useState(open ? ACTION_WIDTH : 0)
+  const scrollLeftRef = useRef(open ? ACTION_WIDTH : 0)
+  const lastScrollAtRef = useRef(0)
+  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const snapAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const snappingRef = useRef(false)
+
+  function scrollTo(target: number) {
+    if (Math.abs(scrollLeftRef.current - target) < 0.5) return
+    snappingRef.current = true
+    scrollLeftRef.current = target
+    setScrollLeft(target)
+    if (snapAnimTimerRef.current) clearTimeout(snapAnimTimerRef.current)
+    snapAnimTimerRef.current = setTimeout(() => {
+      snapAnimTimerRef.current = null
+      snappingRef.current = false
+    }, 80)
+  }
 
   useEffect(() => {
-    const next = open ? -DELETE_ACTION_WIDTH : 0
-    offsetRef.current = next
-    setOffset(next)
+    scrollTo(open ? ACTION_WIDTH : 0)
+    // scrollTo 只依赖 ref 和 setState，不需要进入依赖数组。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   useEffect(() => {
     return () => {
-      if (clickTimerRef.current) clearTimeout(clickTimerRef.current)
+      if (snapTimerRef.current) clearTimeout(snapTimerRef.current)
+      if (snapAnimTimerRef.current) clearTimeout(snapAnimTimerRef.current)
     }
   }, [])
 
-  function handleTouchStart(event: ITouchEvent) {
-    const touch = event.touches[0]
-    if (!touch) return
+  function handleTouchStart() {
+    if (snapAnimTimerRef.current) {
+      clearTimeout(snapAnimTimerRef.current)
+      snapAnimTimerRef.current = null
+    }
+    snappingRef.current = false
     onStart(account.id)
-    const base = open ? -DELETE_ACTION_WIDTH : offsetRef.current
-    offsetRef.current = base
-    swipeRef.current = {
-      startX: touch.clientX,
-      startY: touch.clientY,
-      baseOffset: base,
-      horizontal: false,
-      vertical: false
-    }
-    setDragging(false)
-    setOffset(base)
   }
 
-  function handleTouchMove(event: ITouchEvent) {
-    const state = swipeRef.current
-    const touch = event.touches[0]
-    if (!state || !touch) return
-
-    const dx = touch.clientX - state.startX
-    const dy = touch.clientY - state.startY
-    if (!state.horizontal && !state.vertical) {
-      if (Math.abs(dx) < 8) return
-      if (Math.abs(dx) <= Math.abs(dy)) {
-        state.vertical = true
-        return
-      }
-      state.horizontal = true
-      setDragging(true)
-    }
-    if (!state.horizontal) return
-
-    const next = Math.max(-DELETE_ACTION_WIDTH, Math.min(0, state.baseOffset + dx))
-    offsetRef.current = next
-    setOffset(next)
+  function snap() {
+    const nextOpen = scrollLeftRef.current > ACTION_WIDTH / 2
+    scrollTo(nextOpen ? ACTION_WIDTH : 0)
+    if (nextOpen) onOpen(account.id)
+    else onClose()
   }
 
-  function handleTouchEnd() {
-    const state = swipeRef.current
-    swipeRef.current = null
-    setDragging(false)
-    if (!state || !state.horizontal) return
-
-    justSwipedRef.current = true
-    if (clickTimerRef.current) clearTimeout(clickTimerRef.current)
-    clickTimerRef.current = setTimeout(() => {
-      clickTimerRef.current = null
-      justSwipedRef.current = false
-    }, 300)
-
-    if (offsetRef.current <= -DELETE_ACTION_WIDTH / 2) {
-      offsetRef.current = -DELETE_ACTION_WIDTH
-      setOffset(-DELETE_ACTION_WIDTH)
-      onOpen(account.id)
-    } else {
-      offsetRef.current = 0
-      setOffset(0)
-      onClose()
+  function handleScroll(left: number) {
+    if (Math.abs(left - scrollLeftRef.current) > 0.5) {
+      lastScrollAtRef.current = Date.now()
     }
+    scrollLeftRef.current = left
+    if (snappingRef.current) return
+
+    if (snapTimerRef.current) clearTimeout(snapTimerRef.current)
+    snapTimerRef.current = setTimeout(() => {
+      snapTimerRef.current = null
+      snap()
+    }, 140)
   }
 
   function handleClick() {
-    if (justSwipedRef.current) {
-      justSwipedRef.current = false
-      return
-    }
-    if (open) {
+    if (Date.now() - lastScrollAtRef.current < 250) return
+    if (scrollLeftRef.current > ACTION_WIDTH / 2) {
+      scrollTo(0)
       onClose()
       return
     }
@@ -225,42 +200,51 @@ function AccountCard({
 
   return (
     <View className='account-swipe' id={`account-${account.id}`}>
-      <View
-        className={`account-swipe__action${
-          deleteDisabled ? ' account-swipe__action--disabled' : ''
-        }`}
-        hoverClass='account-swipe__action--pressed'
-        hoverStayTime={60}
-        onClick={(event) => {
-          event.stopPropagation()
-          if (!deleteDisabled) onDelete(account)
-        }}
-      >
-        {deleting ? '删除中…' : '删除'}
-      </View>
-
-      <View
-        className='account-card'
-        style={{
-          transform: `translate3d(${offset}px, 0, 0)`,
-          transition: dragging ? 'none' : 'transform 0.2s ease'
-        }}
-        catchMove={dragging}
+      <ScrollView
+        scrollX
+        enhanced
+        enableFlex
+        showScrollbar={false}
+        scrollLeft={scrollLeft}
+        className='account-swipe__scroller'
         onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
-        hoverClass='account-card--active'
-        hoverStayTime={80}
-        onClick={handleClick}
+        onScroll={(event) => handleScroll(event.detail.scrollLeft)}
       >
-        <AccountCardBody
-          account={account}
-          syncRunning={syncRunning}
-          syncingThis={syncingThis}
-          onSync={onSync}
-        />
-      </View>
+        <View
+          className='account-swipe__track'
+          style={{ width: `${CARD_WIDTH + ACTION_WIDTH}px` }}
+        >
+          <View
+            className='account-card'
+            style={{ width: `${CARD_WIDTH}px` }}
+            hoverClass='account-card--active'
+            hoverStayTime={80}
+            onClick={handleClick}
+          >
+            <AccountCardBody
+              account={account}
+              syncRunning={syncRunning}
+              syncingThis={syncingThis}
+              onSync={onSync}
+            />
+          </View>
+
+          <View
+            className={`account-swipe__action${
+              deleteDisabled ? ' account-swipe__action--disabled' : ''
+            }`}
+            style={{ width: `${ACTION_WIDTH}px` }}
+            hoverClass='account-swipe__action--pressed'
+            hoverStayTime={60}
+            onClick={(event) => {
+              event.stopPropagation()
+              if (!deleteDisabled) onDelete(account)
+            }}
+          >
+            {deleting ? '删除中…' : '删除'}
+          </View>
+        </View>
+      </ScrollView>
     </View>
   )
 }
