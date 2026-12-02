@@ -446,7 +446,7 @@ export default function Announcement() {
             className={`announcement__select${openFilter === 'format' ? ' announcement__select--open' : ''}`}
             onClick={() => toggleFilter('format')}
           >
-            <Text className='announcement__select-label'>形式</Text>
+            <Text className='announcement__select-label'>内容形式</Text>
             <Text className='announcement__select-value'>{formatFilter || '全部'}</Text>
             <Text className='announcement__select-arrow'>
               {openFilter === 'format' ? '▴' : '▾'}
