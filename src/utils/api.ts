@@ -77,17 +77,6 @@ export interface SearchCandidate {
   exact: boolean
 }
 
-export interface Schedule {
-  id: string
-  account_id: string
-  account_name?: string
-  title: string
-  content?: string
-  publish_at: string
-  status: 'planned' | 'done' | 'canceled'
-  note?: string
-}
-
 export interface RegistrationSchedule {
   announcement_id: string
   announcement_title: string
@@ -415,20 +404,8 @@ export const Api = {
   getAccountSyncJob: () =>
     request<{ job: AccountSyncJob | null }>('/accounts/sync'),
 
-  listSchedules: (from?: string, to?: string) =>
-    request<PageData<Schedule>>(`/schedules${queryString({ from, to })}`),
-
   listRegistrationSchedules: () =>
     request<RegistrationScheduleResult>('/schedules'),
-
-  createSchedule: (input: Omit<Schedule, 'id'>) =>
-    request<Schedule>('/schedules', { method: 'POST', data: input }),
-
-  updateSchedule: (id: string, patch: Partial<Schedule>) =>
-    request<Schedule>(`/schedules/${id}`, { method: 'PATCH', data: patch }),
-
-  removeSchedule: (id: string) =>
-    request<{ id: string }>(`/schedules/${id}`, { method: 'DELETE' }),
 
   listAnnouncements: (query: AnnouncementQuery = {}) =>
     request<PageData<Announcement>>(
