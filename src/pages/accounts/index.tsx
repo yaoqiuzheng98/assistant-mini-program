@@ -40,6 +40,7 @@ export default function Accounts() {
   const [job, setJob] = useState<AccountSyncJob | null>(null)
   const [scrollTarget, setScrollTarget] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const [deletingId, setDeletingId] = useState('')
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const finishedJob = useRef('')
   const pageVisible = useRef(true)
@@ -187,6 +188,38 @@ export default function Accounts() {
     }
   }
 
+  async function deleteAccount(account: Account) {
+    if (deletingId) return
+
+    let confirmed = false
+    try {
+      const result = await Taro.showModal({
+        title: '删除账号',
+        content: `确认删除「${account.name || account.red_id}」？删除后会从账号池移除，历史日程和报名记录保留。`,
+        confirmText: '删除',
+        cancelText: '取消',
+        confirmColor: '#c0392b'
+      })
+      confirmed = result.confirm
+    } catch {
+      return
+    }
+    if (!confirmed) return
+
+    setDeletingId(account.id)
+    try {
+      await Api.archiveAccount(account.id)
+      setAccounts((prev) => prev.filter((item) => item.id !== account.id))
+      setTotal((prev) => Math.max(0, prev - 1))
+      Taro.showToast({ title: '已删除', icon: 'success' }).catch(() => {})
+      await loadAccounts()
+    } catch (err) {
+      Taro.showToast({ title: errorMessage(err), icon: 'none' }).catch(() => {})
+    } finally {
+      setDeletingId('')
+    }
+  }
+
   function goDetail(id: string) {
     Taro.navigateTo({ url: `/pages/account/detail/index?id=${encodeURIComponent(id)}` }).catch(() => {})
   }
@@ -284,23 +317,40 @@ export default function Accounts() {
                 <Text className='account-card__synced'>
                   上次同步：{formatShanghaiDateTime(account.last_synced_at) || '未同步'}
                 </Text>
-                <View
-                  className={`account-card__sync${
-                    job?.status === 'running' ? ' account-card__sync--disabled' : ''
-                  }`}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (job?.status !== 'running') void startSync(account.id)
-                  }}
-                >
-                  {job?.status === 'running' && job.current_account_id === account.id ? (
-                    <>
-                      <View className='account-card__sync-spinner' />
-                      <Text>同步中</Text>
-                    </>
-                  ) : (
-                    '同步'
-                  )}
+                <View className='account-card__actions'>
+                  <View
+                    className={`account-card__delete${
+                      job?.status === 'running' || deletingId === account.id
+                        ? ' account-card__delete--disabled'
+                        : ''
+                    }`}
+                    hoverClass='account-card__delete--pressed'
+                    hoverStayTime={60}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (job?.status !== 'running' && !deletingId) void deleteAccount(account)
+                    }}
+                  >
+                    {deletingId === account.id ? '删除中…' : '删除'}
+                  </View>
+                  <View
+                    className={`account-card__sync${
+                      job?.status === 'running' ? ' account-card__sync--disabled' : ''
+                    }`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (job?.status !== 'running') void startSync(account.id)
+                    }}
+                  >
+                    {job?.status === 'running' && job.current_account_id === account.id ? (
+                      <>
+                        <View className='account-card__sync-spinner' />
+                        <Text>同步中</Text>
+                      </>
+                    ) : (
+                      '同步'
+                    )}
+                  </View>
                 </View>
               </View>
             </View>
