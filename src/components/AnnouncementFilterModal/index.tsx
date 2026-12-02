@@ -116,7 +116,7 @@ export default function AnnouncementFilterModal({
                   placeholder='搜索地区'
                   onInput={(event) => setRegionKeyword(event.detail.value)}
                 />
-                <ScrollView scrollY className='filter-modal__region-list'>
+                <View className='filter-modal__region-list'>
                   <View className='filter-modal__chips'>
                     <View
                       className={`filter-modal__chip${
@@ -141,62 +141,66 @@ export default function AnnouncementFilterModal({
                   {visibleRegions.length === 0 ? (
                     <Text className='filter-modal__region-empty'>没有找到地区</Text>
                   ) : null}
-                </ScrollView>
+                </View>
               </View>
             ) : null}
           </View>
 
-          <Text className='filter-modal__label'>内容形式</Text>
-          <View className='filter-modal__chips'>
-            <View
-              className={`filter-modal__chip${
-                draft.contentFormat === '' ? ' filter-modal__chip--active' : ''
-              }`}
-              onClick={() => setDraft((current) => ({ ...current, contentFormat: '' }))}
-            >
-              全部
-            </View>
-            {formats.map((name) => (
-              <View
-                className={`filter-modal__chip${
-                  draft.contentFormat === name ? ' filter-modal__chip--active' : ''
-                }`}
-                key={name}
-                onClick={() => setDraft((current) => ({ ...current, contentFormat: name }))}
-              >
-                {name}
+          {!regionOpen ? (
+            <>
+              <Text className='filter-modal__label'>内容形式</Text>
+              <View className='filter-modal__chips'>
+                <View
+                  className={`filter-modal__chip${
+                    draft.contentFormat === '' ? ' filter-modal__chip--active' : ''
+                  }`}
+                  onClick={() => setDraft((current) => ({ ...current, contentFormat: '' }))}
+                >
+                  全部
+                </View>
+                {formats.map((name) => (
+                  <View
+                    className={`filter-modal__chip${
+                      draft.contentFormat === name ? ' filter-modal__chip--active' : ''
+                    }`}
+                    key={name}
+                    onClick={() => setDraft((current) => ({ ...current, contentFormat: name }))}
+                  >
+                    {name}
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
 
-          <Text className='filter-modal__label'>排序</Text>
-          <View className='filter-modal__chips'>
-            {SORT_OPTIONS.map((option) => (
-              <View
-                className={`filter-modal__chip${
-                  draft.sort === option.value ? ' filter-modal__chip--active' : ''
-                }`}
-                key={option.value}
-                onClick={() => setDraft((current) => ({ ...current, sort: option.value }))}
-              >
-                {option.label}
+              <Text className='filter-modal__label'>排序</Text>
+              <View className='filter-modal__chips'>
+                {SORT_OPTIONS.map((option) => (
+                  <View
+                    className={`filter-modal__chip${
+                      draft.sort === option.value ? ' filter-modal__chip--active' : ''
+                    }`}
+                    key={option.value}
+                    onClick={() => setDraft((current) => ({ ...current, sort: option.value }))}
+                  >
+                    {option.label}
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
 
-          <View className='filter-modal__switch-row'>
-            <View className='filter-modal__switch-text'>
-              <Text className='filter-modal__switch-title'>只看有匹配账号</Text>
-              <Text className='filter-modal__switch-desc'>按粉丝、受众、城市等级匹配</Text>
-            </View>
-            <Switch
-              checked={draft.matchable}
-              color='#0b4f9e'
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, matchable: event.detail.value }))
-              }
-            />
-          </View>
+              <View className='filter-modal__switch-row'>
+                <View className='filter-modal__switch-text'>
+                  <Text className='filter-modal__switch-title'>只看有匹配账号</Text>
+                  <Text className='filter-modal__switch-desc'>按粉丝、受众、城市等级匹配</Text>
+                </View>
+                <Switch
+                  checked={draft.matchable}
+                  color='#0b4f9e'
+                  onChange={(event) =>
+                    setDraft((current) => ({ ...current, matchable: event.detail.value }))
+                  }
+                />
+              </View>
+            </>
+          ) : null}
         </ScrollView>
 
         <View className='filter-modal__footer'>
