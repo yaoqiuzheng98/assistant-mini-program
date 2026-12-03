@@ -154,9 +154,11 @@ export default function AnnouncementDetail() {
                   ? '共享'
                   : item.source === 'tungea'
                     ? '探鲸'
-                    : item.source === 'link'
-                      ? '链接'
-                      : '文本'}
+                    : item.source === 'bowl'
+                      ? '一碗'
+                      : item.source === 'link'
+                        ? '链接'
+                        : '文本'}
               </Text>
             </View>
 

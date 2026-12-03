@@ -118,7 +118,7 @@ export interface Announcement {
   summary?: string
   tags?: string[]
   link?: string
-  source: 'text' | 'link' | 'crab' | 'tungea'
+  source: 'text' | 'link' | 'crab' | 'tungea' | 'bowl'
   visibility: 'public' | 'private'
   status: AnnouncementStatus
   registration_count: number
