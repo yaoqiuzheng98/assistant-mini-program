@@ -150,7 +150,13 @@ export default function AnnouncementDetail() {
                 {extractionLabel(item.extraction_status)}
               </Text>
               <Text className='announcement-detail__badge announcement-detail__badge--muted'>
-                {item.source === 'crab' ? '共享' : item.source === 'link' ? '链接' : '文本'}
+                {item.source === 'crab'
+                  ? '共享'
+                  : item.source === 'tungea'
+                    ? '探鲸'
+                    : item.source === 'link'
+                      ? '链接'
+                      : '文本'}
               </Text>
             </View>
 
