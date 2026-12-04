@@ -155,36 +155,6 @@ export function isUnlimited(value?: string): boolean {
   )
 }
 
-/** 共享通告的统一说明模板：只用结构化字段，不展示供应商原文。 */
-export function buildSharedAnnouncementText(announcement: Announcement): string {
-  const lines: string[] = []
-  const title = (announcement.title || '').trim()
-  if (title) lines.push(`【${title}】`)
-
-  const fields: Array<[string, string]> = [
-    ['品牌', announcement.brand || ''],
-    ['产品', announcement.product || ''],
-    ['赛道', announcement.category || ''],
-    ['受众', announcement.audience || ''],
-    ['地区', announcement.city || ''],
-    ['城市等级', announcement.city_tier || ''],
-    ['粉丝要求', fansRange(announcement.fans_min, announcement.fans_max)],
-    ['内容形式', announcement.content_format || ''],
-    ['预算', announcement.budget || ''],
-    ['截止时间', announcement.deadline || ''],
-    ['联系方式', announcement.contact || '']
-  ]
-  for (const [label, value] of fields) {
-    const text = value.trim()
-    if (text) lines.push(`${label}：${text}`)
-  }
-
-  lines.push(
-    '报名方式：在通告池点击「匹配账号」，选择账号并填写报名时间与地址；如需咨询，请点击匹配页顶部的「报名咨询」。'
-  )
-  return lines.join('\n')
-}
-
 /** 通告门槛摘要，例如：受众 女性向 · 地区 上海 · 粉丝 1w-5w。 */
 export function announcementThresholdText(announcement: Announcement): string {
   const parts: string[] = []
