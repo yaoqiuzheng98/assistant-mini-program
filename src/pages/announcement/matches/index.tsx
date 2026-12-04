@@ -33,6 +33,14 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : '请求失败'
 }
 
+// 微信原生“是否跳转”弹窗点取消也会走 fail，不能当作跳转失败。
+function isMiniProgramCancel(err: unknown): boolean {
+  if (!err) return false
+  const value = err as { errMsg?: string; message?: string }
+  const message = value.errMsg || value.message || String(err)
+  return /cancel/i.test(message)
+}
+
 export default function AnnouncementMatches() {
   usePageShare(() => (announcement?.title ? `${announcement.title} - 匹配账号` : '匹配账号'))
 
@@ -146,7 +154,8 @@ export default function AnnouncementMatches() {
             throw new Error('报名跳转参数缺失')
           }
           return
-        } catch {
+        } catch (err) {
+          if (isMiniProgramCancel(err)) return
           // 目标小程序不可用时回退到客服二维码
         }
       }
