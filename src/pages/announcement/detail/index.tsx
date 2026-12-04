@@ -203,15 +203,17 @@ export default function AnnouncementDetail() {
             </View>
           ) : null}
 
-          <View className='announcement-detail__card'>
-            <View className='announcement-detail__card-head'>
-              <Text className='announcement-detail__card-title'>通告原文</Text>
-              <View className='announcement-detail__text-btn' onClick={() => copy(rawContent)}>
-                复制全文
+          {item.visibility === 'private' ? (
+            <View className='announcement-detail__card'>
+              <View className='announcement-detail__card-head'>
+                <Text className='announcement-detail__card-title'>通告原文</Text>
+                <View className='announcement-detail__text-btn' onClick={() => copy(rawContent)}>
+                  复制全文
+                </View>
               </View>
+              <Text className='announcement-detail__content'>{rawContent}</Text>
             </View>
-            <Text className='announcement-detail__content'>{rawContent}</Text>
-          </View>
+          ) : null}
 
           {item.link ? (
             <View className='announcement-detail__card'>
