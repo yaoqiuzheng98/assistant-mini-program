@@ -7,6 +7,7 @@ import { usePageShare } from '../../../utils/share'
 import { Api, type Announcement } from '../../../utils/api'
 import {
   announcementStatusLabel,
+  buildSharedAnnouncementText,
   fansRange,
   normalizeAnnouncementStatus
 } from '../../../utils/announcement'
@@ -115,6 +116,8 @@ export default function AnnouncementDetail() {
     : []
   const status = normalizeAnnouncementStatus(item?.status)
   const rawContent = item?.raw_content || item?.content || ''
+  const sharedTemplate =
+    item && item.visibility !== 'private' ? buildSharedAnnouncementText(item) : ''
 
   return (
     <View className='page announcement-detail'>
@@ -171,7 +174,7 @@ export default function AnnouncementDetail() {
             </View>
           </View>
 
-          {rows.length > 0 ? (
+          {item.visibility === 'private' && rows.length > 0 ? (
             <View className='announcement-detail__card'>
               <Text className='announcement-detail__card-title'>通告信息</Text>
               {rows.map((row) => (
@@ -180,6 +183,18 @@ export default function AnnouncementDetail() {
                   <Text className='announcement-detail__row-value'>{row.value}</Text>
                 </View>
               ))}
+            </View>
+          ) : null}
+
+          {item.visibility !== 'private' && sharedTemplate ? (
+            <View className='announcement-detail__card'>
+              <View className='announcement-detail__card-head'>
+                <Text className='announcement-detail__card-title'>合作要求</Text>
+                <View className='announcement-detail__text-btn' onClick={() => copy(sharedTemplate)}>
+                  复制说明
+                </View>
+              </View>
+              <Text className='announcement-detail__content'>{sharedTemplate}</Text>
             </View>
           ) : null}
 
@@ -196,7 +211,7 @@ export default function AnnouncementDetail() {
             </View>
           ) : null}
 
-          {item.summary ? (
+          {item.visibility === 'private' && item.summary ? (
             <View className='announcement-detail__card'>
               <Text className='announcement-detail__card-title'>摘要</Text>
               <Text className='announcement-detail__text'>{item.summary}</Text>
