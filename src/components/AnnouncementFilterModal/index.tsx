@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Input, ScrollView, Switch, Text, View } from '@tarojs/components'
 
-import type { AnnouncementMoreFilters, AnnouncementSort } from '../../utils/announcement'
+import type {
+  AnnouncementMoreFilters,
+  AnnouncementSort,
+  AnnouncementSourceFilter
+} from '../../utils/announcement'
+import { ANNOUNCEMENT_SOURCE_OPTIONS } from '../../utils/announcement'
 import './index.scss'
 
 type Props = {
   open: boolean
+  source: AnnouncementSourceFilter
   region: string
   contentFormat: string
   sort: AnnouncementSort
@@ -22,6 +28,7 @@ const SORT_OPTIONS: Array<{ value: AnnouncementSort; label: string }> = [
 ]
 
 const DEFAULT_FILTERS: AnnouncementMoreFilters = {
+  source: 'public',
   region: '',
   contentFormat: '',
   sort: 'budget_desc',
@@ -30,6 +37,7 @@ const DEFAULT_FILTERS: AnnouncementMoreFilters = {
 
 export default function AnnouncementFilterModal({
   open,
+  source,
   region,
   contentFormat,
   sort,
@@ -40,6 +48,7 @@ export default function AnnouncementFilterModal({
   onApply
 }: Props) {
   const [draft, setDraft] = useState<AnnouncementMoreFilters>({
+    source,
     region,
     contentFormat,
     sort,
@@ -50,8 +59,8 @@ export default function AnnouncementFilterModal({
 
   useEffect(() => {
     if (!open) return
-    setDraft({ region, contentFormat, sort, matchable })
-  }, [open, region, contentFormat, sort, matchable])
+    setDraft({ source, region, contentFormat, sort, matchable })
+  }, [open, source, region, contentFormat, sort, matchable])
 
   if (!open) return null
 
@@ -82,7 +91,7 @@ export default function AnnouncementFilterModal({
         <View className='filter-modal__head'>
           <View>
             <Text className='filter-modal__title'>更多筛选</Text>
-            <Text className='filter-modal__subtitle'>地区、内容形式、排序和账号匹配</Text>
+            <Text className='filter-modal__subtitle'>来源、地区、内容形式、排序和账号匹配</Text>
           </View>
           <View className='filter-modal__close' onClick={onClose}>
             ×
@@ -90,6 +99,23 @@ export default function AnnouncementFilterModal({
         </View>
 
         <ScrollView scrollY className='filter-modal__body'>
+          <Text className='filter-modal__label'>来源</Text>
+          <View className='filter-modal__chips'>
+            {ANNOUNCEMENT_SOURCE_OPTIONS.map((option) => (
+              <View
+                className={`filter-modal__chip${
+                  draft.source === option.value ? ' filter-modal__chip--active' : ''
+                }`}
+                key={option.value}
+                onClick={() =>
+                  setDraft((current) => ({ ...current, source: option.value }))
+                }
+              >
+                {option.label}
+              </View>
+            ))}
+          </View>
+
           <Text className='filter-modal__label'>地区</Text>
           <View className='filter-modal__region'>
             <View

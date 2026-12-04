@@ -362,6 +362,7 @@ export interface AnnouncementQuery {
   visibility?: 'public' | 'private'
   sort?: 'default' | 'budget_desc'
   content_format?: string
+  category?: string
   region?: string
   include_expired?: 1
   matchable?: 1

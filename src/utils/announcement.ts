@@ -8,6 +8,7 @@ export type AnnouncementSort = 'default' | 'budget_desc'
 
 /** 「更多筛选」弹窗里的条件。 */
 export interface AnnouncementMoreFilters {
+  source: AnnouncementSourceFilter
   region: string
   contentFormat: string
   sort: AnnouncementSort
@@ -17,11 +18,20 @@ export interface AnnouncementMoreFilters {
 /** 通告池完整筛选状态，会持久化到本地。 */
 export interface AnnouncementFilterState extends AnnouncementMoreFilters {
   status: AnnouncementStatusFilter
-  source: AnnouncementSourceFilter
+  category: string
 }
+
+export const ANNOUNCEMENT_SOURCE_OPTIONS: Array<{
+  value: AnnouncementSourceFilter
+  label: string
+}> = [
+  { value: 'public', label: '系统通告' },
+  { value: 'private', label: '个人导入' }
+]
 
 export const DEFAULT_ANNOUNCEMENT_FILTERS: AnnouncementFilterState = {
   status: 'unregistered',
+  category: '',
   source: 'public',
   region: '',
   contentFormat: '',
@@ -63,6 +73,7 @@ export function loadAnnouncementFilters(): AnnouncementFilterState {
       status: hasValue(STATUS_VALUES, value.status)
         ? value.status
         : DEFAULT_ANNOUNCEMENT_FILTERS.status,
+      category: typeof value.category === 'string' ? value.category : '',
       source: hasValue(SOURCE_VALUES, value.source)
         ? value.source
         : DEFAULT_ANNOUNCEMENT_FILTERS.source,
