@@ -102,6 +102,7 @@ export default function AnnouncementDetail() {
 
   const rows = item
     ? [
+        { label: '通告ID', value: item.id },
         { label: '赛道', value: item.category || '' },
         { label: '受众', value: item.audience || '' },
         { label: '地区', value: item.city || '' },

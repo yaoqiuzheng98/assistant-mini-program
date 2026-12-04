@@ -8,6 +8,8 @@ export type AnnouncementSort = 'default' | 'budget_desc'
 
 /** 「更多筛选」弹窗里的条件。 */
 export interface AnnouncementMoreFilters {
+  status: AnnouncementStatusFilter
+  category: string
   source: AnnouncementSourceFilter
   region: string
   contentFormat: string
@@ -16,10 +18,18 @@ export interface AnnouncementMoreFilters {
 }
 
 /** 通告池完整筛选状态，会持久化到本地。 */
-export interface AnnouncementFilterState extends AnnouncementMoreFilters {
-  status: AnnouncementStatusFilter
-  category: string
-}
+export type AnnouncementFilterState = AnnouncementMoreFilters
+
+export const ANNOUNCEMENT_STATUS_OPTIONS: Array<{
+  value: AnnouncementStatusFilter
+  label: string
+}> = [
+  { value: 'unregistered', label: '未报名' },
+  { value: 'registered', label: '已报名' },
+  { value: 'completed', label: '已完成' },
+  { value: 'removed', label: '已移除' },
+  { value: 'all', label: '全部' }
+]
 
 export const ANNOUNCEMENT_SOURCE_OPTIONS: Array<{
   value: AnnouncementSourceFilter

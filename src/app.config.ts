@@ -7,6 +7,7 @@ export default defineAppConfig({
     'pages/announcement/matches/index',
     'pages/account/detail/index'
   ],
+  navigateToMiniProgramAppIdList: ['wxfaa08012777a431e'],
   window: {
     backgroundTextStyle: 'light',
     navigationBarBackgroundColor: '#ffffff',

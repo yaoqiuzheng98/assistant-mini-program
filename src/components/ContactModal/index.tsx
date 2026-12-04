@@ -1,15 +1,22 @@
 import { Image, Text, View } from '@tarojs/components'
 
-import qrImage from '../../assets/contact-qr.png'
+import { mediaURL } from '../../utils/api'
 import './index.scss'
 
 type Props = {
   open: boolean
+  variant?: 'consult' | 'apply'
   onClose: () => void
 }
 
-export default function ContactModal({ open, onClose }: Props) {
+export default function ContactModal({ open, variant = 'consult', onClose }: Props) {
   if (!open) return null
+
+  const title = variant === 'apply' ? '获取报名方式' : '报名咨询'
+  const subtitle =
+    variant === 'apply'
+      ? '长按识别二维码，添加客服获取报名方式'
+      : '长按识别二维码，添加后沟通报名方式'
 
   return (
     <View className='contact-modal' catchMove onClick={onClose}>
@@ -17,11 +24,11 @@ export default function ContactModal({ open, onClose }: Props) {
         <View className='contact-modal__close' onClick={onClose}>
           ×
         </View>
-        <Text className='contact-modal__title'>报名咨询</Text>
-        <Text className='contact-modal__subtitle'>长按识别二维码，添加后沟通报名方式</Text>
+        <Text className='contact-modal__title'>{title}</Text>
+        <Text className='contact-modal__subtitle'>{subtitle}</Text>
         <Image
           className='contact-modal__qr'
-          src={qrImage}
+          src={mediaURL('/api/contact-qr')}
           mode='aspectFit'
           showMenuByLongpress
         />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ScrollView, Text, View } from '@tarojs/components'
+import { Input, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, usePullDownRefresh } from '@tarojs/taro'
 
 import AnnouncementFilterModal from '../../components/AnnouncementFilterModal'
@@ -13,7 +13,7 @@ import { usePageShare } from '../../utils/share'
 import { syncTabBar } from '../../utils/tabbar'
 import { Api, type Announcement } from '../../utils/api'
 import {
-  ANNOUNCEMENT_STATUS_LABELS,
+  ANNOUNCEMENT_STATUS_OPTIONS,
   announcementStatusLabel,
   fansRange,
   isUnlimited,
@@ -39,14 +39,6 @@ function formatDate(iso: string): string {
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : '请求失败'
 }
-
-const STATUS_FILTERS: Array<{ value: AnnouncementStatusFilter; label: string }> = [
-  { value: 'unregistered', label: ANNOUNCEMENT_STATUS_LABELS.unregistered },
-  { value: 'registered', label: ANNOUNCEMENT_STATUS_LABELS.registered },
-  { value: 'completed', label: ANNOUNCEMENT_STATUS_LABELS.completed },
-  { value: 'removed', label: ANNOUNCEMENT_STATUS_LABELS.removed },
-  { value: 'all', label: '全部' }
-]
 
 const PAGE_SIZE = 50
 
@@ -78,7 +70,9 @@ export default function Announcement() {
   const regionRef = useRef(initialFilters.region)
   const [matchable, setMatchable] = useState(initialFilters.matchable)
   const matchableRef = useRef(initialFilters.matchable)
-  const [openFilter, setOpenFilter] = useState<'status' | 'category' | null>(null)
+  const [keywordInput, setKeywordInput] = useState('')
+  const [keyword, setKeyword] = useState('')
+  const keywordRef = useRef('')
   const [filterOpen, setFilterOpen] = useState(false)
 
   const [items, setItems] = useState<Announcement[]>([])
@@ -113,7 +107,8 @@ export default function Announcement() {
       onlyMatchable = matchableRef.current,
       format = formatRef.current,
       region = regionRef.current,
-      category = categoryRef.current
+      category = categoryRef.current,
+      keywordValue = keywordRef.current
     ) => {
       const seq = ++requestSeq.current
       loadingRef.current = true
@@ -129,6 +124,7 @@ export default function Announcement() {
           content_format: format || undefined,
           category: category || undefined,
           region: region || undefined,
+          keyword: keywordValue || undefined,
           include_expired: includeExpiredFor(status),
           sort: sort === 'default' ? undefined : sort,
           matchable: onlyMatchable ? 1 : undefined,
@@ -182,6 +178,7 @@ export default function Announcement() {
         content_format: formatRef.current || undefined,
         category: categoryRef.current || undefined,
         region: regionRef.current || undefined,
+        keyword: keywordRef.current || undefined,
         include_expired: includeExpiredFor(statusRef.current),
         sort: sortRef.current === 'default' ? undefined : sortRef.current,
         matchable: matchableRef.current ? 1 : undefined,
@@ -263,7 +260,6 @@ export default function Announcement() {
   })
 
   useDidHide(() => {
-    setOpenFilter(null)
     setFilterOpen(false)
     setAccountOpen(false)
     setAnnouncementOpen(false)
@@ -274,40 +270,20 @@ export default function Announcement() {
     Taro.stopPullDownRefresh()
   })
 
-  const toggleFilter = useCallback((name: 'status' | 'category') => {
-    setOpenFilter((current) => (current === name ? null : name))
-  }, [])
-
-  const chooseStatus = useCallback(
-    (value: AnnouncementStatusFilter) => {
-      setOpenFilter(null)
-      if (value === statusRef.current) return
-      statusRef.current = value
-      setStatusFilter(value)
-      reloadForFilters()
-    },
-    [reloadForFilters]
-  )
-
-  const chooseCategory = useCallback(
-    (value: string) => {
-      setOpenFilter(null)
-      if (value === categoryRef.current) return
-      categoryRef.current = value
-      setCategoryFilter(value)
-      reloadForFilters()
-    },
-    [reloadForFilters]
-  )
-
   const applyMoreFilters = useCallback(
     (value: AnnouncementMoreFilters) => {
       const changed =
+        value.status !== statusRef.current ||
+        value.category !== categoryRef.current ||
         value.source !== sourceRef.current ||
         value.region !== regionRef.current ||
         value.contentFormat !== formatRef.current ||
         value.sort !== sortRef.current ||
         value.matchable !== matchableRef.current
+      statusRef.current = value.status
+      categoryRef.current = value.category
+      setStatusFilter(value.status)
+      setCategoryFilter(value.category)
       sourceRef.current = value.source
       regionRef.current = value.region
       formatRef.current = value.contentFormat
@@ -323,6 +299,22 @@ export default function Announcement() {
     },
     [reloadForFilters]
   )
+
+  const applySearch = useCallback(() => {
+    const value = keywordInput.trim()
+    if (value === keywordRef.current) return
+    keywordRef.current = value
+    setKeyword(value)
+    reloadForFilters()
+  }, [keywordInput, reloadForFilters])
+
+  const clearSearch = useCallback(() => {
+    if (!keywordInput && !keywordRef.current) return
+    setKeywordInput('')
+    setKeyword('')
+    keywordRef.current = ''
+    reloadForFilters()
+  }, [keywordInput, reloadForFilters])
 
   const goDetail = useCallback((id: string) => {
     Taro.navigateTo({ url: `/pages/announcement/detail/index?id=${encodeURIComponent(id)}` }).catch(
@@ -378,9 +370,11 @@ export default function Announcement() {
     reloadForFilters()
   }, [reloadForFilters])
 
-  const statusLabel = STATUS_FILTERS.find((item) => item.value === statusFilter)?.label || ''
-  const categoryLabel = categoryFilter || '全部分类'
+  const statusLabel =
+    ANNOUNCEMENT_STATUS_OPTIONS.find((item) => item.value === statusFilter)?.label || ''
   const moreFilterCount =
+    (statusFilter !== 'unregistered' ? 1 : 0) +
+    (categoryFilter !== '美食' ? 1 : 0) +
     (sourceFilter !== 'public' ? 1 : 0) +
     (regionFilter ? 1 : 0) +
     (formatFilter ? 1 : 0) +
@@ -408,100 +402,31 @@ export default function Announcement() {
     <View className='page announcement'>
       <PageHeader title='通告池' center={`共${total}条`} />
 
-      {openFilter ? (
-        <View
-          className='announcement__filter-overlay'
-          catchMove
-          onClick={() => setOpenFilter(null)}
-        />
-      ) : null}
-
-      <View className='announcement__filter'>
-        <View className='announcement__filter-item'>
-          <View
-            className={`announcement__select${openFilter === 'status' ? ' announcement__select--open' : ''}`}
-            hoverClass='announcement__select--pressed'
-            hoverStayTime={60}
-            onClick={() => toggleFilter('status')}
-          >
-            <Text className='announcement__select-label'>状态</Text>
-            <Text className='announcement__select-value'>{statusLabel}</Text>
-            <View className='announcement__select-arrow'>
-              <View className='announcement__select-chevron' />
-            </View>
-          </View>
-          {openFilter === 'status' ? (
-            <View className='announcement__dropdown'>
-              {STATUS_FILTERS.map((option) => (
-                <View
-                  className={`announcement__dropdown-item${
-                    option.value === statusFilter ? ' announcement__dropdown-item--active' : ''
-                  }`}
-                  key={option.value}
-                  onClick={() => chooseStatus(option.value)}
-                >
-                  <Text>{option.label}</Text>
-                  {option.value === statusFilter ? (
-                    <Text className='announcement__dropdown-check'>✓</Text>
-                  ) : null}
-                </View>
-              ))}
+      <View className='announcement__toolbar'>
+        <View className='announcement__search'>
+          <Input
+            className='announcement__search-input'
+            value={keywordInput}
+            placeholder='搜索通告ID/标题'
+            confirmType='search'
+            onInput={(event) => setKeywordInput(event.detail.value)}
+            onConfirm={applySearch}
+          />
+          {keywordInput ? (
+            <View className='announcement__search-clear' onClick={clearSearch}>
+              ×
             </View>
           ) : null}
-        </View>
-
-        <View className='announcement__filter-item'>
-          <View
-            className={`announcement__select${openFilter === 'category' ? ' announcement__select--open' : ''}`}
-            hoverClass='announcement__select--pressed'
-            hoverStayTime={60}
-            onClick={() => toggleFilter('category')}
-          >
-            <Text className='announcement__select-label'>分类</Text>
-            <Text className='announcement__select-value'>{categoryLabel}</Text>
-            <View className='announcement__select-arrow'>
-              <View className='announcement__select-chevron' />
-            </View>
+          <View className='announcement__search-btn' onClick={applySearch}>
+            搜索
           </View>
-          {openFilter === 'category' ? (
-            <ScrollView scrollY className='announcement__dropdown' style={{ height: '420rpx' }}>
-              <View
-                className={`announcement__dropdown-item${
-                  categoryFilter === '' ? ' announcement__dropdown-item--active' : ''
-                }`}
-                onClick={() => chooseCategory('')}
-              >
-                <Text>全部分类</Text>
-                {categoryFilter === '' ? (
-                  <Text className='announcement__dropdown-check'>✓</Text>
-                ) : null}
-              </View>
-              {categories.map((name) => (
-                <View
-                  className={`announcement__dropdown-item${
-                    categoryFilter === name ? ' announcement__dropdown-item--active' : ''
-                  }`}
-                  key={name}
-                  onClick={() => chooseCategory(name)}
-                >
-                  <Text>{name}</Text>
-                  {categoryFilter === name ? (
-                    <Text className='announcement__dropdown-check'>✓</Text>
-                  ) : null}
-                </View>
-              ))}
-            </ScrollView>
-          ) : null}
         </View>
 
         <View
           className={`announcement__filter-more${moreFilterCount > 0 ? ' announcement__filter-more--active' : ''}`}
           hoverClass='announcement__filter-more--pressed'
           hoverStayTime={60}
-          onClick={() => {
-            setOpenFilter(null)
-            setFilterOpen(true)
-          }}
+          onClick={() => setFilterOpen(true)}
         >
           <Text>更多筛选</Text>
           {moreFilterCount > 0 ? (
@@ -509,9 +434,8 @@ export default function Announcement() {
           ) : null}
         </View>
       </View>
-
       <ScrollView
-        key={`${statusFilter}-${categoryFilter || 'all'}-${sourceFilter}-${regionFilter || 'all'}-${formatFilter || 'all'}-${sortFilter}-${matchable ? 'matchable' : 'all'}`}
+        key={`${statusFilter}-${categoryFilter || 'all'}-${sourceFilter}-${regionFilter || 'all'}-${formatFilter || 'all'}-${sortFilter}-${matchable ? 'matchable' : 'all'}-${keyword}`}
         scrollY
         className='announcement__scroll'
         refresherEnabled
@@ -665,11 +589,14 @@ export default function Announcement() {
       {filterOpen ? (
         <AnnouncementFilterModal
           open
+          status={statusFilter}
+          category={categoryFilter}
           source={sourceFilter}
           region={regionFilter}
           contentFormat={formatFilter}
           sort={sortFilter}
           matchable={matchable}
+          categories={categories}
           regions={regions}
           contentFormats={contentFormats}
           onClose={() => setFilterOpen(false)}

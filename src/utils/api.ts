@@ -370,6 +370,13 @@ export interface AnnouncementQuery {
   page_size?: number
 }
 
+export interface AnnouncementApplyLink {
+  available: boolean
+  appid?: string
+  path?: string
+  short_link?: string
+}
+
 export const Api = {
   health: () => request<{ status: string; mongo: string; time: string }>('/health'),
 
@@ -420,6 +427,9 @@ export const Api = {
     ),
 
   getAnnouncement: (id: string) => request<Announcement>(`/announcements/${id}`),
+
+  getAnnouncementApplyLink: (id: string) =>
+    request<AnnouncementApplyLink>(`/announcements/${id}/apply-link`),
 
   matchAnnouncement: (id: string) =>
     request<AnnouncementMatch>(`/announcements/${id}/matches`),

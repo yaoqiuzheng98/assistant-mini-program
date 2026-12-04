@@ -1,21 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Input, ScrollView, Switch, Text, View } from '@tarojs/components'
 
-import type {
-  AnnouncementMoreFilters,
-  AnnouncementSort,
-  AnnouncementSourceFilter
+import {
+  ANNOUNCEMENT_SOURCE_OPTIONS,
+  ANNOUNCEMENT_STATUS_OPTIONS,
+  type AnnouncementMoreFilters,
+  type AnnouncementSort,
+  type AnnouncementSourceFilter,
+  type AnnouncementStatusFilter
 } from '../../utils/announcement'
-import { ANNOUNCEMENT_SOURCE_OPTIONS } from '../../utils/announcement'
 import './index.scss'
 
 type Props = {
   open: boolean
+  status: AnnouncementStatusFilter
+  category: string
   source: AnnouncementSourceFilter
   region: string
   contentFormat: string
   sort: AnnouncementSort
   matchable: boolean
+  categories: string[]
   regions: string[]
   contentFormats: string[]
   onClose: () => void
@@ -28,6 +33,8 @@ const SORT_OPTIONS: Array<{ value: AnnouncementSort; label: string }> = [
 ]
 
 const DEFAULT_FILTERS: AnnouncementMoreFilters = {
+  status: 'unregistered',
+  category: '美食',
   source: 'public',
   region: '',
   contentFormat: '',
@@ -37,17 +44,22 @@ const DEFAULT_FILTERS: AnnouncementMoreFilters = {
 
 export default function AnnouncementFilterModal({
   open,
+  status,
+  category,
   source,
   region,
   contentFormat,
   sort,
   matchable,
+  categories,
   regions,
   contentFormats,
   onClose,
   onApply
 }: Props) {
   const [draft, setDraft] = useState<AnnouncementMoreFilters>({
+    status,
+    category,
     source,
     region,
     contentFormat,
@@ -56,20 +68,49 @@ export default function AnnouncementFilterModal({
   })
   const [regionOpen, setRegionOpen] = useState(false)
   const [regionKeyword, setRegionKeyword] = useState('')
+  const [categoryOpen, setCategoryOpen] = useState(false)
+  const [categoryKeyword, setCategoryKeyword] = useState('')
 
   useEffect(() => {
     if (!open) return
-    setDraft({ source, region, contentFormat, sort, matchable })
-  }, [open, source, region, contentFormat, sort, matchable])
+    setDraft({ status, category, source, region, contentFormat, sort, matchable })
+    setRegionOpen(false)
+    setRegionKeyword('')
+    setCategoryOpen(false)
+    setCategoryKeyword('')
+  }, [open, status, category, source, region, contentFormat, sort, matchable])
 
   if (!open) return null
 
   const formats = contentFormats.filter((name) => name !== '全部')
+  const categoryNames = categories.filter((name) => name && name !== '全部')
+  const categorySearch = categoryKeyword.trim()
+  const visibleCategories = categorySearch
+    ? categoryNames.filter((name) => name.includes(categorySearch))
+    : categoryNames
   const regionNames = regions.filter((name) => name && name !== '全部' && name !== '全国')
   const keyword = regionKeyword.trim()
   const visibleRegions = keyword
     ? regionNames.filter((name) => name.includes(keyword))
     : regionNames
+
+  function toggleRegion() {
+    setRegionOpen((current) => !current)
+    setCategoryOpen(false)
+    setCategoryKeyword('')
+  }
+
+  function toggleCategory() {
+    setCategoryOpen((current) => !current)
+    setRegionOpen(false)
+    setRegionKeyword('')
+  }
+
+  function selectCategory(value: string) {
+    setDraft((current) => ({ ...current, category: value }))
+    setCategoryOpen(false)
+    setCategoryKeyword('')
+  }
 
   function selectRegion(value: string) {
     setDraft((current) => ({ ...current, region: value }))
@@ -81,6 +122,8 @@ export default function AnnouncementFilterModal({
     setDraft(DEFAULT_FILTERS)
     setRegionOpen(false)
     setRegionKeyword('')
+    setCategoryOpen(false)
+    setCategoryKeyword('')
   }
 
   return (
@@ -91,7 +134,9 @@ export default function AnnouncementFilterModal({
         <View className='filter-modal__head'>
           <View>
             <Text className='filter-modal__title'>更多筛选</Text>
-            <Text className='filter-modal__subtitle'>来源、地区、内容形式、排序和账号匹配</Text>
+            <Text className='filter-modal__subtitle'>
+              状态、分类、来源、地区、内容形式、排序和账号匹配
+            </Text>
           </View>
           <View className='filter-modal__close' onClick={onClose}>
             ×
@@ -99,6 +144,77 @@ export default function AnnouncementFilterModal({
         </View>
 
         <ScrollView scrollY className='filter-modal__body'>
+          <Text className='filter-modal__label'>状态</Text>
+          <View className='filter-modal__chips'>
+            {ANNOUNCEMENT_STATUS_OPTIONS.map((option) => (
+              <View
+                className={`filter-modal__chip${
+                  draft.status === option.value ? ' filter-modal__chip--active' : ''
+                }`}
+                key={option.value}
+                onClick={() => setDraft((current) => ({ ...current, status: option.value }))}
+              >
+                {option.label}
+              </View>
+            ))}
+          </View>
+
+          <Text className='filter-modal__label'>分类</Text>
+          <View className='filter-modal__region'>
+            <View
+              className={`filter-modal__region-select${
+                categoryOpen ? ' filter-modal__region-select--open' : ''
+              }`}
+              onClick={toggleCategory}
+            >
+              <Text
+                className={`filter-modal__region-value${
+                  draft.category ? ' filter-modal__region-value--active' : ''
+                }`}
+              >
+                {draft.category || '全部分类'}
+              </Text>
+              <Text className='filter-modal__region-arrow'>{categoryOpen ? '▴' : '▾'}</Text>
+            </View>
+
+            {categoryOpen ? (
+              <View className='filter-modal__region-panel'>
+                <Input
+                  className='filter-modal__region-search'
+                  value={categoryKeyword}
+                  placeholder='搜索分类'
+                  onInput={(event) => setCategoryKeyword(event.detail.value)}
+                />
+                <View className='filter-modal__region-list'>
+                  <View className='filter-modal__chips'>
+                    <View
+                      className={`filter-modal__chip${
+                        draft.category === '' ? ' filter-modal__chip--active' : ''
+                      }`}
+                      onClick={() => selectCategory('')}
+                    >
+                      全部分类
+                    </View>
+                    {visibleCategories.map((name) => (
+                      <View
+                        className={`filter-modal__chip${
+                          draft.category === name ? ' filter-modal__chip--active' : ''
+                        }`}
+                        key={name}
+                        onClick={() => selectCategory(name)}
+                      >
+                        {name}
+                      </View>
+                    ))}
+                  </View>
+                  {visibleCategories.length === 0 ? (
+                    <Text className='filter-modal__region-empty'>没有找到分类</Text>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
+          </View>
+
           <Text className='filter-modal__label'>来源</Text>
           <View className='filter-modal__chips'>
             {ANNOUNCEMENT_SOURCE_OPTIONS.map((option) => (
@@ -122,7 +238,7 @@ export default function AnnouncementFilterModal({
               className={`filter-modal__region-select${
                 regionOpen ? ' filter-modal__region-select--open' : ''
               }`}
-              onClick={() => setRegionOpen((current) => !current)}
+              onClick={toggleRegion}
             >
               <Text
                 className={`filter-modal__region-value${
@@ -172,7 +288,7 @@ export default function AnnouncementFilterModal({
             ) : null}
           </View>
 
-          {!regionOpen ? (
+          {!regionOpen && !categoryOpen ? (
             <>
               <Text className='filter-modal__label'>内容形式</Text>
               <View className='filter-modal__chips'>

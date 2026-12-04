@@ -58,6 +58,8 @@ export default function AnnouncementMatches() {
   const [regAddress, setRegAddress] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [contactOpen, setContactOpen] = useState(false)
+  const [contactMode, setContactMode] = useState<'consult' | 'apply'>('consult')
+  const [applyLoading, setApplyLoading] = useState(false)
 
   useEffect(() => {
     const now = shanghaiNowParts()
@@ -120,6 +122,41 @@ export default function AnnouncementMatches() {
       setSlotError(errorMessage(err))
     } finally {
       setSlotLoading(false)
+    }
+  }
+
+  async function goApply() {
+    if (!id || applyLoading) return
+    setApplyLoading(true)
+    try {
+      const link = await Api.getAnnouncementApplyLink(id)
+      if (link.available && link.appid) {
+        try {
+          if (link.short_link) {
+            await Taro.navigateToMiniProgram({
+              appId: link.appid,
+              shortLink: link.short_link
+            })
+          } else if (link.path) {
+            await Taro.navigateToMiniProgram({
+              appId: link.appid,
+              path: link.path
+            })
+          } else {
+            throw new Error('报名跳转参数缺失')
+          }
+          return
+        } catch {
+          // 目标小程序不可用时回退到客服二维码
+        }
+      }
+      setContactMode('apply')
+      setContactOpen(true)
+    } catch {
+      setContactMode('apply')
+      setContactOpen(true)
+    } finally {
+      setApplyLoading(false)
     }
   }
 
@@ -229,7 +266,13 @@ export default function AnnouncementMatches() {
 
       {!pageLoading && !pageError && announcement ? (
         <>
-          <View className='match-page__contact' onClick={() => setContactOpen(true)}>
+          <View
+            className='match-page__contact'
+            onClick={() => {
+              setContactMode('consult')
+              setContactOpen(true)
+            }}
+          >
             <Text className='match-page__contact-badge'>报名咨询</Text>
             <Text className='match-page__contact-text'>扫码添加，沟通报名方式</Text>
             <Text className='match-page__contact-arrow'>›</Text>
@@ -257,6 +300,17 @@ export default function AnnouncementMatches() {
               <Text className='match-page__threshold-text'>
                 {announcementThresholdText(announcement)}
               </Text>
+            </View>
+
+            <View
+              className={`match-page__apply${
+                applyLoading ? ' match-page__apply--loading' : ''
+              }`}
+              onClick={() => {
+                if (!applyLoading) void goApply()
+              }}
+            >
+              {applyLoading ? '获取报名方式…' : '去报名'}
             </View>
           </View>
 
@@ -504,7 +558,7 @@ export default function AnnouncementMatches() {
         </View>
       ) : null}
 
-      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
+      <ContactModal open={contactOpen} variant={contactMode} onClose={() => setContactOpen(false)} />
     </View>
   )
 }
