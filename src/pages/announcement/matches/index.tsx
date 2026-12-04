@@ -3,6 +3,7 @@ import { Input, Picker, Text, View } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 
 import Avatar from '../../../components/Avatar'
+import ContactModal from '../../../components/ContactModal'
 import PageHeader from '../../../components/PageHeader'
 import { usePageShare } from '../../../utils/share'
 import {
@@ -56,6 +57,7 @@ export default function AnnouncementMatches() {
   const [registerTarget, setRegisterTarget] = useState<MatchAccount | null>(null)
   const [regAddress, setRegAddress] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [contactOpen, setContactOpen] = useState(false)
 
   useEffect(() => {
     const now = shanghaiNowParts()
@@ -227,6 +229,12 @@ export default function AnnouncementMatches() {
 
       {!pageLoading && !pageError && announcement ? (
         <>
+          <View className='match-page__contact' onClick={() => setContactOpen(true)}>
+            <Text className='match-page__contact-badge'>报名咨询</Text>
+            <Text className='match-page__contact-text'>扫码添加，沟通报名方式</Text>
+            <Text className='match-page__contact-arrow'>›</Text>
+          </View>
+
           <View className='match-page__hero'>
             <View className='match-page__hero-top'>
               <Text className='match-page__title'>{announcement.title || '未命名通告'}</Text>
@@ -495,6 +503,8 @@ export default function AnnouncementMatches() {
           </View>
         </View>
       ) : null}
+
+      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
     </View>
   )
 }
