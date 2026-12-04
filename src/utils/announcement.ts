@@ -31,7 +31,7 @@ export const ANNOUNCEMENT_SOURCE_OPTIONS: Array<{
 
 export const DEFAULT_ANNOUNCEMENT_FILTERS: AnnouncementFilterState = {
   status: 'unregistered',
-  category: '',
+  category: '美食',
   source: 'public',
   region: '',
   contentFormat: '',
@@ -73,7 +73,10 @@ export function loadAnnouncementFilters(): AnnouncementFilterState {
       status: hasValue(STATUS_VALUES, value.status)
         ? value.status
         : DEFAULT_ANNOUNCEMENT_FILTERS.status,
-      category: typeof value.category === 'string' ? value.category : '',
+      category:
+        typeof value.category === 'string'
+          ? value.category
+          : DEFAULT_ANNOUNCEMENT_FILTERS.category,
       source: hasValue(SOURCE_VALUES, value.source)
         ? value.source
         : DEFAULT_ANNOUNCEMENT_FILTERS.source,
